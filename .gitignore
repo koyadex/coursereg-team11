@@ -1,0 +1,30 @@
+# .NET build & IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.local.json
+*.secret.json
+
+# Postman sensitive environments
+*.postman_environment.json
+!*.postman_environment.example.json
+
+# Docker local override
+docker-compose.local.yml
+
+# OS
+.DS_Store
+Thumbs.db
