@@ -1,18 +1,27 @@
 ## Mục tiêu thay đổi
-<!-- Mô tả ngắn gọn PR này giải quyết tính năng hay lỗi nào. Gắn "Closes #số_issue" nếu có -->
+<!-- Nêu vấn đề hoặc kết quả mà PR này hướng tới. Gắn Closes #issue nếu có. -->
 
-## Phạm vi kỹ thuật
-- [ ] API / Business logic (.NET)
-- [ ] Thay đổi Database / EF Core Migration (PostgreSQL)
-- [ ] Cập nhật Docker / cấu hình môi trường (`.env.example`)
-- [ ] Cập nhật Postman collection
+## Task và phạm vi
+- Mảng / TASK:
+- REQ / ADR / issue liên quan:
+- Phạm vi thay đổi:
 
-## Hướng dẫn kiểm thử (How to test)
-<!-- Nêu rõ bước chạy migration (nếu có), endpoint và payload mẫu để người review tự kiểm tra lại -->
-1. 
-2. 
+Đánh dấu các phần áp dụng:
+- [ ] API / nghiệp vụ (.NET)
+- [ ] Database / migration (PostgreSQL)
+- [ ] Docker / cấu hình môi trường
+- [ ] Kiểm thử / CI
+- [ ] Tài liệu / ADR
+- [ ] Khác:
+
+## Hướng dẫn kiểm tra
+<!-- Ghi lệnh hoặc bước kiểm tra và kết quả thực tế. Với kiểm tra chưa chạy, nêu rõ lý do. -->
+| Lệnh / bước | Kết quả |
+|---|---|
+| | |
 
 ## Checklist trước khi yêu cầu duyệt
-- [ ] Code biên dịch sạch (`dotnet build`) và chạy ổn với Docker Compose local
-- [ ] Không chứa mật khẩu, API key, JWT secret hay file `.env` thật
-- [ ] Đã cập nhật `.env.example` / Postman collection nếu có thay đổi contract hoặc biến môi trường
+- [ ] Thay đổi nằm trong phạm vi TASK và quyền sở hữu của Mảng được giao.
+- [ ] Đã cập nhật tài liệu dự án nếu hành vi, yêu cầu hoặc contract thay đổi.
+- [ ] Không đưa secret, file `.env` thật hoặc dữ liệu Sinh viên thật vào PR.
+- [ ] Đã chạy các kiểm tra áp dụng và ghi đúng kết quả; các kiểm tra chưa chạy có lý do rõ ràng.
