@@ -1,0 +1,14 @@
+@page
+@model ErrorModel
+@{
+  ViewData["Title"] = "Có lỗi xảy ra";
+}
+
+<section class="panel panel-error" role="alert" aria-labelledby="error-heading">
+  <h1 id="error-heading">Không thể hoàn tất yêu cầu</h1>
+  <p>Hệ thống gặp sự cố trong quá trình xử lý. Vui lòng thử lại sau.</p>
+  @if (!string.IsNullOrEmpty(Model.CorrelationId))
+  {
+    <p>Mã hỗ trợ: <code>@Model.CorrelationId</code></p>
+  }
+</section>

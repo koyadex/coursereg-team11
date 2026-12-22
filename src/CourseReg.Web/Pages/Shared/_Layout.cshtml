@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>@ViewData["Title"] — CourseReg</title>
+  <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" asp-page="/Index">CourseReg</a>
+    </div>
+  </header>
+  <main id="main-content" class="container main-content" tabindex="-1">
+    @RenderBody()
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <p>CourseReg — dữ liệu đăng ký hiện hành</p>
+    </div>
+  </footer>
+  @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

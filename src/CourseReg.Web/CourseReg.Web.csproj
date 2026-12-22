@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>CourseReg.Web</RootNamespace>
+    <AssemblyName>CourseReg.Web</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CourseReg.Contracts\CourseReg.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Identity\CourseReg.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\CourseReg.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\Periods\CourseReg.Modules.Periods.csproj" />
+    <ProjectReference Include="..\Modules\Registration\CourseReg.Modules.Registration.csproj" />
+    <ProjectReference Include="..\Modules\CreditPolicy\CourseReg.Modules.CreditPolicy.csproj" />
+    <ProjectReference Include="..\Modules\Fees\CourseReg.Modules.Fees.csproj" />
+    <ProjectReference Include="..\Modules\Documents\CourseReg.Modules.Documents.csproj" />
+    <ProjectReference Include="..\Modules\Audit\CourseReg.Modules.Audit.csproj" />
+  </ItemGroup>
+</Project>

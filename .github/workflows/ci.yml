@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    name: Restore, Build, Format & Checks
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies (locked mode)
+        run: dotnet restore CourseReg.sln --locked-mode
+
+      - name: Verify formatting and analyzers
+        run: dotnet format CourseReg.sln --verify-no-changes --no-restore --verbosity minimal
+
+      - name: Build solution (Release)
+        run: dotnet build CourseReg.sln --configuration Release --no-restore
+
+      - name: Check vulnerable dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$(mktemp)"
+          trap 'rm -f "$report"' EXIT
+          dotnet list CourseReg.sln package --vulnerable --include-transitive --format json > "$report"
+          python3 - "$report" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as fh:
+              data = json.load(fh)
+
+          findings = []
+          for project in data.get("projects", []):
+              project_path = project.get("path", "")
+              for framework in project.get("frameworks", []):
+                  tfm = framework.get("framework", "")
+                  for bucket in ("topLevelPackages", "transitivePackages"):
+                      for pkg in framework.get(bucket, []) or []:
+                          vulns = pkg.get("vulnerabilities") or []
+                          if vulns:
+                              findings.append((project_path, tfm, pkg.get("id"), pkg.get("resolvedVersion"), vulns))
+
+          if findings:
+              print("Vulnerable NuGet packages detected:")
+              for project_path, tfm, pkg_id, version, vulns in findings:
+                  severities = ", ".join(v.get("severity", "Unknown") for v in vulns)
+                  print(f"  - {project_path} [{tfm}] {pkg_id} {version}: {severities}")
+              sys.exit(1)
+
+          print("No vulnerable NuGet packages detected.")
+          PY
+
+      - name: Check deprecated dependencies (report)
+        run: dotnet list CourseReg.sln package --deprecated --include-transitive
+
+      # Bộ kiểm thử thuộc Mảng 4 (tests/**); CI sẽ tự chạy khi có project test trong solution.
+      - name: Run test suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find tests -name '*.csproj' 2>/dev/null | grep -q .; then
+            dotnet test CourseReg.sln --configuration Release --no-build --verbosity normal
+          else
+            echo "No test projects found under tests/ yet (owned by Mang 4 / TASK-18). Skipping dotnet test."
+          fi
