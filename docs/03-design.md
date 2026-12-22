@@ -2,7 +2,7 @@
 
 **Mã tài liệu:** DOC-DESIGN-001
 
-**Nguồn nghiệp vụ:** DOC-BA-001 v1.9, docs/01-requirements.md.
+**Nguồn nghiệp vụ:** DOC-BA-001 v1.10, docs/01-requirements.md.
 
 **Nguồn kiến trúc:** docs/02-architecture.md và ADR-01 đến ADR-16.
 
@@ -14,8 +14,8 @@
 
 ### 1.1 Đầu vào
 
-- Căn cứ DOC-BA-001 v1.9 trong docs/01-requirements.md: vai trò, REQ-DATA đến REQ-UI, NFR-01..20, SCN-01..18, FUT-01..05, giả định và câu hỏi còn mở.
-- Nguồn kiến trúc gồm docs/02-architecture.md và ADR-01..ADR-16 theo baseline v1.9; tác động nghiệp vụ được trình bày trong tài liệu kiến trúc.
+- Căn cứ DOC-BA-001 v1.10 trong docs/01-requirements.md: vai trò, REQ-DATA đến REQ-UI, NFR-01..20, SCN-01..18, FUT-01..05, giả định và câu hỏi còn mở.
+- Nguồn kiến trúc gồm docs/02-architecture.md và ADR-01..ADR-16 theo baseline v1.10; tác động nghiệp vụ được trình bày trong tài liệu kiến trúc.
 - Các ADR-01..ADR-16 bao gồm: kiến trúc stack; PostgreSQL; đồng thời/idempotency; xử lý đồng bộ; auth/quyền; import L2; hosting; backup/restore; audit/log; không migrate dữ liệu thật; chiến lược test; bảo mật QR; quy tắc phí; chi phí và khả năng bảo trì; HTTPS/CORS/OWASP; Argon2id.
 - Không có mâu thuẫn giữa yêu cầu và ADR cần xử lý thêm. Các chi tiết còn mở được tiếp tục với giả định tạm tại mục 3; không có phần thiết kế bị chặn.
 
@@ -23,22 +23,22 @@
 
 | ADR | Nguồn | Ràng buộc ảnh hưởng tới thiết kế |
 |---|---|---|
-| ADR-01 | | C#/.NET 10, ASP.NET Core Razor Pages, HTML/CSS responsive, JavaScript tối thiểu; một modular monolith, một lần triển khai. Không chọn SPA/framework khác. |
+| ADR-01 | | C#/.NET 10, ASP.NET Core Razor Pages + lớp Controller-based JSON REST API (`/api/**`) + OpenAPI/Swagger UI + `ProblemDetails` (RFC 9457), HTML/CSS responsive, JavaScript tối thiểu; modular monolith với 4 lớp Clean Architecture bên trong từng module, một lần triển khai. Không chọn SPA riêng. |
 | ADR-02 | | PostgreSQL 17 là nguồn dữ liệu chuẩn; ràng buộc quan hệ, transaction và dữ liệu snapshot lịch sử là một phần của thiết kế. |
 | ADR-03 | | Đăng ký/hủy tuần tự hóa theo Sinh viên và lớp theo thứ tự khóa cố định; kiểm tra lại điều kiện trong transaction; idempotency key và kết quả lưu cùng transaction. Không tính chỗ ở client. |
 | ADR-04 | | Xử lý đồng bộ; không worker, broker hay danh sách chờ trong baseline. Lớp đầy bị từ chối ngay. |
-| ADR-05 | | Access JWT 15 phút; refresh opaque tối thiểu 256 bit, idle 7 ngày/absolute 30 ngày, xoay vòng mỗi lần refresh và replay thu hồi cả family. Cookie `HttpOnly`, `Secure`, `SameSite=Strict`; CSRF cho POST đổi trạng thái; session/account/role/scope hiện hành được kiểm ở server. Trang QR công khai không dùng đăng nhập. |
+| ADR-05 | | Access JWT 15 phút; refresh opaque tối thiểu 256 bit, idle 7 ngày/absolute 30 ngày, xoay vòng mỗi lần refresh và replay thu hồi cả family. Razor Pages giữ cookie `HttpOnly`, `Secure`, `SameSite=Strict` + CSRF; REST API (`/api/**`) chấp nhận song song `Authorization: Bearer` header (phục vụ Swagger UI/client) và cookie `HttpOnly`; session/account/role/scope hiện hành được kiểm ở server, phân biệt rõ `401` và `403`. Trang QR công khai không dùng đăng nhập. |
 | ADR-06 | | Gói L2 được staging/validate rồi activate nguyên gói; dữ liệu chuẩn chỉ đọc và dữ liệu kỳ đang chạy bị đóng băng. |
-| ADR-07 | | Docker Compose cho lab/demo, web + PostgreSQL, persistent volume, secret ngoài image, HTTPS ở môi trường nghiệm thu. |
+| ADR-07 | | Docker multi-stage build + Compose cho lab/demo, web + PostgreSQL có healthcheck và persistent volume, secret ngoài image, tự chạy EF migration + seed dữ liệu mẫu idempotent khi `docker compose up` trong dev/demo, HTTPS ở môi trường nghiệm thu. |
 | ADR-08 | | Backup mã hóa ngoài host mỗi 12 giờ, cảnh báo tuổi backup và diễn tập full restore; mục tiêu RPO 24 giờ/RTO 30 phút. |
 | ADR-09 | | Audit Admin append-only 90 ngày; lỗi vận hành có structured log đã lọc dữ liệu nhạy cảm; không ghi lịch sử từng lần đăng ký/hủy của Sinh viên. |
 | ADR-10 | | Demo chỉ dùng dữ liệu giả; không migrate dữ liệu Sinh viên thật. |
-| ADR-11 | | Unit test luật, integration test PostgreSQL thật, browser acceptance, race test, bảo mật và restore rehearsal; test auth lifecycle và toàn bộ AC-CREDIT-01..05 là bắt buộc. |
-| ADR-12 | | QR là token opaque handle + version + HMAC; version chỉ tăng cùng mutation đổi danh sách đã commit. QR cũ/giả trả thông báo chung; response allowlist, no-store, rate limit, không log token. |
-| ADR-13 | | Luật phạm vi, tiên quyết, lịch và cùng môn nằm trong RegistrationPolicy; phí trong FeeCalculator; không rải luật ở UI, không thêm rule engine. |
+| ADR-11 | | Unit test (`xUnit + Moq`), API integration test (`WebApplicationFactory`), integration/race test PostgreSQL thật, browser acceptance, độ bao phủ **Coverlet ≥ 50%**, CI xuất báo cáo coverage + badge trong `README.md`, bảo mật và restore rehearsal; test auth lifecycle (`401`/`403`, cookie/Bearer) và toàn bộ AC-CREDIT-01..05 là bắt buộc. |
+| ADR-12 | | QR là token opaque `handle.version.exp.key_id.mac` ký HMAC; `version` tăng cùng mutation đổi danh sách đã commit và `exp` (mặc định 30 ngày, cắt tại thời điểm đóng học kỳ) nằm trong payload được ký. QR cũ/hết hạn/giả trả thông báo chung; response allowlist, no-store, rate limit, không log token. |
+| ADR-13 | | Luật phạm vi, tiên quyết, lịch và cùng môn nằm trong `IRegistrationRule` strategies/`RegistrationPolicy`; phí trong `FeeCalculator`/`IFeeFormulaStrategy`; không rải luật ở UI/API, không thêm rule engine. |
 | ADR-14 | | Chọn thành phần phổ biến, dễ bảo trì; không thêm dịch vụ vận hành/chi phí thường trực nếu baseline không yêu cầu. |
-| ADR-15 | | ASVS 5.0 Level 2, rà Top 10:2025, không finding Critical/High chưa xử lý; HTTPS, HSTS/secure cookies và CORS exact allowlist; CSRF vẫn bắt buộc. |
-| ADR-16 | | Argon2id qua ASP.NET Identity adapter dùng thư viện đã review; salt riêng, PHC hash, verify constant-time, rate limit login; không tự viết thuật toán. |
+| ADR-15 | | ASVS 5.0 Level 2, rà Top 10:2025, không finding Critical/High chưa xử lý; HTTPS, HSTS/secure cookies và CORS exact allowlist; CSRF bắt buộc cho mọi mutation xác thực bằng cookie (request thuần `Authorization: Bearer` không dùng cookie nên không yêu cầu CSRF). |
+| ADR-16 | | Argon2id qua ASP.NET Identity adapter dùng thư viện đã review; tham số chuẩn **`MemorySize = 65536 KiB`, `Iterations = 3`, `DegreeOfParallelism = 2`**; salt riêng, PHC hash, verify constant-time, rate limit login; không tự viết thuật toán. |
 
 ## 2. Vai trò → mục tiêu → màn hình/luồng
 
@@ -133,7 +133,7 @@ Các mô tả sau là wireframe ở mức cấu trúc, đủ để Dev dựng Ra
 | S-05 Lớp của tôi | Nhóm theo học kỳ; trên nhóm học kỳ được chọn hiển thị “Tổng tín chỉ đang đăng ký: {currentActiveCredits}”; thẻ mỗi lớp, trạng thái và lịch; nút “Hủy lớp”, “Xuất lịch PDF”, “Xuất phiếu QR”. | Tổng được tính từ ghi danh hiện hành, cập nhật sau đăng ký/hủy; không hiển thị tín chỉ còn lại. Hủy chỉ khả dụng khi có đợt phù hợp mở và kỳ chưa đóng. Có chỗ hiện hành thì cho xuất phiếu; không còn lớp thì giải thích vì sao không thể xuất. |
 | S-06 Lịch cá nhân | Lưới thứ 2–CN, giờ theo ngày, tên lớp/phòng; chế độ danh sách trên điện thoại; nút “Tải PDF lịch”. | Chỉ lớp hiện hành của kỳ được chọn; PDF không chứa học phí. Nếu không có lớp: “Bạn chưa có lớp đăng ký trong học kỳ này.” |
 | S-07 Lịch sử | Bộ chọn niên khóa/học kỳ; chỉ các kỳ có snapshot không rỗng; mỗi kỳ có lớp cuối cùng còn hiệu lực khi đóng kỳ. | Chỉ dữ liệu của chính Sinh viên; kỳ đóng chỉ đọc. Kỳ trống không xuất hiện. |
-| S-08 Phiếu QR | Tóm tắt trước khi tải: tên, MSSV, học kỳ, lớp/lịch, số tín chỉ từng lớp, tổng tín chỉ, thời điểm xuất; nút “Tải phiếu PDF”. Hiển thị cảnh báo “Mỗi lần thay đổi danh sách lớp, phiếu cũ hết hiệu lực.” | Chỉ khi có ≥1 lớp hiện hành. Tải PDF phía server; QR hiện hành, token không hiển thị dạng văn bản. Không có giá/học phí. |
+| S-08 Phiếu QR | Tóm tắt trước khi tải: tên, MSSV, học kỳ, lớp/lịch, số tín chỉ từng lớp, tổng tín chỉ, thời điểm xuất, thời điểm hết hạn; nút “Tải phiếu PDF”. Hiển thị cảnh báo “Mỗi lần thay đổi danh sách lớp hoặc khi quá hạn hiệu lực, phiếu cũ hết hiệu lực.” | Chỉ khi có ≥1 lớp hiện hành. Tải PDF phía server; QR hiện hành kèm `exp`, token không hiển thị dạng văn bản. Không có giá/học phí. |
 | A-01 Tổng quan Admin | Thẻ học kỳ, đợt sắp mở/đang mở/đã đóng; cảnh báo thiếu dữ liệu chuẩn; link chức năng. | Chỉ tổng hợp trong scope Admin. Dữ liệu đầu vào thiếu được nêu theo nhóm lỗi, không cho mở đợt. |
 | A-02 Đợt | Danh sách/chi tiết đợt, tạo đợt, chọn rõ nhóm Ngành+Khóa, giờ bắt đầu/kết thúc, đóng sớm. Hiển thị trạng thái L2 “Đủ dữ liệu/Chưa đủ dữ liệu”. | Admin Khoa chỉ chọn nhóm thuộc Khoa; không có mặc định toàn trường. Confirm trước đóng sớm. |
 | A-03 Lớp và sức chứa | Tìm/lọc lớp trong scope; mã/tên môn, sức chứa, đang đăng ký, còn chỗ, trạng thái nhận đăng ký; nút “Khóa nhận đăng ký” / “Mở nhận đăng ký”. | Không có roster, danh sách MSSV hay sửa enrollment/giờ/giá/sức chứa. Môn dùng chung ngoài scope chỉ Admin cấp cao được đổi trạng thái. |
@@ -176,9 +176,47 @@ Các mô tả sau là wireframe ở mức cấu trúc, đủ để Dev dựng Ra
 | Q-05 | [Giả định] ASM-09/11/18 | Thời gian theo Asia/Ho_Chi_Minh, khoảng đợt [start,end), hai buổi chạm biên không xung đột, viewport nhỏ nhất 360 CSS px. | Dùng đúng giả định đã ghi ở BA; đổi sẽ cần cập nhật validation và test biên. |
 | Q-06 | [Giả định] ASM-20/21 | Demo trong lab, dữ liệu giả, chưa có yêu cầu nhận diện trường hoặc accessibility/compliance bổ sung. | Không chặn cấu trúc; trước triển khai production hoặc dữ liệu thật cần BA/Architect bổ sung yêu cầu. |
 
-## 4. Ranh giới module và giao diện công khai
+## 4. Ranh giới module, ánh xạ Clean Architecture 4 lớp và REST API
 
-Mỗi module là phần C# độc lập về trách nhiệm trong một app/deploy. PageModel chỉ bind/validate cú pháp/chuyển sang use case và dựng response; không chứa luật nghiệp vụ. Các contract/DTO dùng qua biên không lộ EF entity hoặc DbContext.
+Mỗi module là phần C# độc lập về trách nhiệm trong một app/deploy. PageModel và API Controller chỉ bind/validate cú pháp/chuyển sang use case và dựng response; không chứa luật nghiệp vụ. Các contract/DTO dùng qua biên không lộ EF entity hoặc `DbContext`.
+
+### 4.1 Ánh xạ Modular Monolith sang Clean Architecture 4 lớp
+
+Dự án giữ 8 module dọc để cô lập miền nghiệp vụ và quyền sở hữu dữ liệu, nhưng bên trong tuân thủ nghiêm ngặt **4 lớp Clean Architecture** và **Dependency Rule** (chiều phụ thuộc chỉ hướng vào `Domain` / `CourseReg.Contracts`):
+
+```mermaid
+flowchart TB
+  subgraph PRES["4. Presentation (src/CourseReg.Web)"]
+    RP["Razor Pages (HTML tiếng Việt)"]
+    API["REST API Controllers (/api/**) + Swagger UI + ProblemDetails"]
+    CR["Program.cs (Composition Root / DI)"]
+  end
+
+  subgraph MOD["Bên trong mỗi Module (src/Modules/*)"]
+    APP["3. Application (Use cases / Handlers / Ports)"]
+    DOM["1. Domain (Rich Entities, Value Objects, Factory Methods, Domain Rules)"]
+    INFRA["2. Infrastructure (EF Core, PostgreSQL, Argon2id, JWT, HMAC, PDF/QR)"]
+  end
+
+  CTR["CourseReg.Contracts (DTOs, Public Ports, IClock, ITransactionScope, ICreditPolicy)"]
+
+  RP --> APP
+  API --> APP
+  CR --> INFRA
+  CR --> APP
+  APP --> DOM
+  APP --> CTR
+  INFRA --> APP
+  INFRA --> DOM
+  INFRA --> CTR
+```
+
+- `Domain` không tham chiếu `Infrastructure`, `EF Core`, `ASP.NET Core` hay `CourseReg.Web`.
+- `Application` chỉ phụ thuộc `Domain` và các port/contract trong `CourseReg.Contracts`.
+- `Infrastructure` hiện thực port của `Application`/`Contracts`, chứa EF Core entity configuration và migrations riêng của từng module.
+- `Presentation` (`CourseReg.Web`) gồm cả Razor Pages lẫn JSON REST API controllers mỏng, cùng gọi chung use case của module; `Program.cs` làm composition root.
+
+### 4.2 Giao diện công khai của 8 module
 
 | ID/module | Trách nhiệm; dữ liệu sở hữu | Giao diện công khai (tên thao tác → input/output; lỗi) | Được phụ thuộc / không được phụ thuộc |
 |---|---|---|---|
@@ -191,7 +229,38 @@ Mỗi module là phần C# độc lập về trách nhiệm trong một app/depl
 | MOD-007 Audit | Lưu audit Admin append-only và structured operational logging/retention; không sở hữu lịch sử học vụ. | WriteCommittedAdminAction(actor,action,target,outcome,correlationId) trong transaction mutation; WriteFailedAdminAction(...) sau rollback; PurgeExpired(beforeUtc) → count. Lỗi AuditWriteFailed, RetentionCommandFailed. | Chỉ nhận contract sự kiện/port chung; không gọi ngược các module nghiệp vụ, không lưu raw payload/password/token hoặc event đăng ký/hủy của SV. |
 | MOD-008 CreditPolicy | Sở hữu hợp đồng policy và luật thuần REQ-CREDIT-01; không sở hữu dữ liệu ghi danh hoặc transaction. | Evaluate(currentActiveCredits, requestedSectionCredits) → CreditDecision(accepted, projectedActiveCredits, reason); lỗi input không hợp lệ. Cho phép tổng ≤20, từ chối tổng >20; không nhận học lực/ngoại lệ cá nhân. | Không phụ thuộc DB, Enrollment, Identity hay Web. Mảng 1 sở hữu implementation và contract trong `CourseReg.Contracts/CreditPolicy`; MOD-004 gọi contract, không sửa/chép luật. |
 
-**Quy ước kết quả giao diện :** module trả mã lỗi ổn định + trường có thể hiển thị; lớp Web ánh xạ mã sang câu tiếng Việt đã nêu ở 3.3. Không trả stack trace/SQL/secret cho browser. Cross-module chỉ qua public ports; composition root ở app host nối implementation.
+**Quy ước kết quả giao diện :** module trả mã lỗi ổn định + trường có thể hiển thị; lớp Web ánh xạ mã sang câu tiếng Việt đã nêu ở 3.3, còn lớp REST API ánh xạ sang HTTP status code chuẩn kèm `ProblemDetails` (RFC 9457). Không trả stack trace/SQL/secret cho browser hoặc API client. Cross-module chỉ qua public ports; composition root ở app host nối implementation.
+
+### 4.3 Hợp đồng REST API, Swagger UI và ProblemDetails (RFC 9457)
+
+Lớp REST API (`/api/**`) đặt tại `src/CourseReg.Web/Api/`, dùng Controller-based API, tái sử dụng trực tiếp các use case của 8 module (không nhân bản luật nghiệp vụ). Tài liệu OpenAPI/Swagger UI bật ở `/swagger` với cấu hình **JWT Bearer Authorize** để thử nghiệm trực tiếp; lỗi trả theo chuẩn `ProblemDetails` / `ValidationProblemDetails` (RFC 9457) kèm `correlationId`.
+
+| Nhóm | Method & Route | Quyền | Thành công | Lỗi chính |
+|---|---|---|---|---|
+| Auth | `POST /api/auth/login` | Public | `200 OK` (access JWT + refresh token) | `400`, `401` |
+| Auth | `POST /api/auth/refresh` | Public (refresh token hợp lệ) | `200 OK` (cặp token mới) | `400`, `401` |
+| Auth | `POST /api/auth/logout` | Đã đăng nhập | `204 No Content` | `401` |
+| Sections & Fees | `GET /api/terms/{termId}/sections` (lọc, phân trang) | Student / Admin (theo scope) | `200 OK` | `400`, `401`, `403` |
+| Sections & Fees | `GET /api/sections/{sectionId}` | Student / Admin (theo scope) | `200 OK` | `401`, `403`, `404` |
+| Sections & Fees | `GET /api/terms/{termId}/courses/{courseId}/fee-quote` | Student | `200 OK` | `401`, `403`, `404` |
+| Registration | `GET /api/terms/{termId}/registrations/current` | Student | `200 OK` (list + `currentActiveCredits`) | `401`, `403` |
+| Registration | `POST /api/terms/{termId}/registrations` | Student | `201 Created` | `400`, `401`, `403`, `404`, `409` |
+| Registration | `DELETE /api/terms/{termId}/registrations/{enrollmentId}` | Student (chính chủ) | `204 No Content` | `401`, `403`, `404`, `409` |
+| History | `GET /api/history/terms/{termId}` | Student (chính chủ) | `200 OK` | `401`, `403`, `404` |
+| Documents / QR | `GET /api/terms/{termId}/documents/schedule.pdf` | Student | `200 OK` (`application/pdf`) | `401`, `403`, `404` |
+| Documents / QR | `POST /api/terms/{termId}/documents/certificate` | Student | `201 Created` (PDF hoặc metadata + token QR) | `401`, `403`, `409` |
+| Documents / QR | `GET /api/verify/{token}` | Public (anonymous, `no-store`) | `200 OK` (allowlist hiện hành) | `404` / generic invalid |
+| Admin Periods | `GET /api/admin/terms/{termId}/campaigns` | FacultyAdmin / SystemAdmin | `200 OK` | `401`, `403` |
+| Admin Periods | `POST /api/admin/campaigns` | FacultyAdmin / SystemAdmin | `201 Created` | `400`, `401`, `403`, `409` |
+| Admin Periods | `POST /api/admin/campaigns/{campaignId}/close` | FacultyAdmin / SystemAdmin | `200 OK` | `401`, `403`, `404`, `409` |
+| Admin Periods | `POST /api/admin/terms/{termId}/close` | SystemAdmin | `200 OK` | `401`, `403`, `404`, `409` |
+| Admin Sections | `GET /api/admin/sections` (phân trang, tổng hợp chỗ) | FacultyAdmin / SystemAdmin | `200 OK` | `401`, `403` |
+| Admin Sections | `PATCH /api/admin/sections/{sectionId}/control` | FacultyAdmin (trong scope) / SystemAdmin | `200 OK` | `400`, `401`, `403`, `404`, `409` |
+| Admin Students | `GET /api/admin/students` (tìm theo MSSV, phân trang) | FacultyAdmin / SystemAdmin | `200 OK` (chỉ MSSV/tên/trạng thái) | `401`, `403` |
+| Admin Students | `PATCH /api/admin/students/{studentId}/lock` | FacultyAdmin (trong scope) / SystemAdmin | `200 OK` | `400`, `401`, `403`, `404` |
+
+- Request thiếu token/token sai/hết hạn/revoked trả `401 Unauthorized`; request đã xác thực nhưng sai vai trò hoặc ngoài phạm vi Khoa trả `403 Forbidden`.
+- Dữ liệu seed mẫu mặc định khi `docker compose up` ở dev/demo phải là dữ liệu giả thực tế tối thiểu **≥ 3 Khoa/Ngành (tương đương nhóm), ≥ 5 học phần/lớp học phần, ≥ 10 tài khoản Sinh viên** cùng các tài khoản Admin demo (không dùng kiểu chuỗi `"test1"`).
 
 ## 5. Mô hình dữ liệu và toàn vẹn
 
@@ -236,26 +305,208 @@ Mỗi module là phần C# độc lập về trách nhiệm trong một app/depl
 - Insert/delete Enrollment, tăng RegistrationSet.Version và lưu IdempotencyReceipt cùng transaction. Failure trước commit rollback cả ba; response mất sau commit được retry cùng key và nhận receipt/version cũ; no-op/failed không tăng version.
 - CloseTerm khóa term, gọi Registration.FinalizeTerm và đổi trạng thái kỳ trong cùng transaction. Registration không nhận ghi mới sau khi thấy kỳ closed; lỗi snapshot rollback cả snapshot lẫn trạng thái đóng. PostgreSQL thật là môi trường bắt buộc cho race/locking acceptance theo ADR-11.
 
-## 6. Thiết kế lớp bên trong module và điểm mở rộng
+## 6. Thiết kế lớp hướng đối tượng, Design Patterns và UML
 
-### 6.1 Các lớp lõi
+### 6.1 Nguyên tắc Rich Domain Model và đóng gói (Encapsulation)
+
+- Các thực thể cốt lõi ở tầng `Domain` phải tự bảo vệ bất biến nghiệp vụ (invariant), không viết thành class chỉ chứa getter/setter công khai:
+  - Thuộc tính dùng `private set` hoặc `init`.
+  - Constructor `private` (cho phép EF Core gọi qua reflection) và tạo mới qua **factory method** `static Create(...)` kiểm tra đầu vào hợp lệ.
+  - Hành vi chuyển trạng thái đóng gói ngay trên entity và ném `DomainException`/`InvalidOperationException` hoặc trả `OperationResult` khi trạng thái hiện tại không cho phép (ví dụ: `AcademicTerm.Close(...)`, `RegistrationCampaign.CloseEarly(...)`, `RegistrationSet.BumpVersion()`, `AuthSession.ConsumeAndRotate(...)`, `AuthSession.RevokeFamily(...)`, `SectionRegistrationControl.Lock(...)` / `Unlock(...)`, `Enrollment.Create(...)`).
+- Các khái niệm miền có quy tắc đơn vị/ràng buộc được tách thành **Value Objects** bất biến để tránh Primitive Obsession: `Credits`, `Money` (VND, làm tròn đồng), `TimeRange` / `ScheduleSlot` (tự bảo đảm `End > Start` và `OverlapsWith`), `HalfOpenWindow` (`[Start, End)`), `QrTokenPayload`.
+- Ưu tiên composition: Use case service nhận các port nhỏ qua constructor; domain policy/rule là dependency được inject, không kế thừa service base có business behavior.
+- Razor PageModel và REST API Controller không truy cập repository, không tính fee, không tự đếm chỗ và không quyết định quyền.
+- EF Core entity mapping/migration nằm trong `Infrastructure` của module sở hữu dữ liệu. Module khác chỉ nhận DTO/port; composition root đăng ký implementation. Một database không đồng nghĩa được truy cập bảng module khác tùy ý.
+
+### 6.2 Các lớp lõi trong từng module
 
 | Module | Lớp / quan hệ | Trách nhiệm |
 |---|---|---|
-| MOD-001 Identity | LoginPageModel/RefreshHandler/LogoutHandler → AuthenticateUser/RefreshFamily/LogoutFamily; JwtIssuer/JwtCookieWriter; SessionRepository/RefreshTokenRepository; Argon2idPasswordHasherAdapter → vetted Argon2id library; AccountRepository; AdminScopeAuthorizer. | Page/handler chỉ bind và áp antiforgery. Access JWT có `sub`, `sid`, `jti` và claim kỹ thuật; không chứa role/scope làm nguồn quyền. Adapter kiểm PHC hash/rehash; authorizer kiểm session/account và đọc quyền hiện hành; account operations ghi audit. |
-| MOD-002 Catalog | L2BundleReader → BundleValidator → StagingRepository → CatalogActivator; CatalogQueryService → read DTOs; CourseScopeResolver. | Reader chuyển format vật lý thành DTO trung lập; validator kiểm liên kết/độ đủ; activator publish nguyên batch; query service cung cấp dữ kiện read-only. |
-| MOD-003 Periods | CampaignPolicy; PeriodManagementService; TermLifecycleService; PeriodRepository; TermClosureCoordinator. | Kiểm scope/khung giờ/dataset; đóng sớm; orchestration đóng kỳ trong transaction và gọi public FinalizeTerm port của MOD-004. |
-| MOD-004 Registration | RegistrationService; RegistrationPolicy; ScheduleConflictChecker; CapacityGuard; CreditSnapshotReader; CurrentRegistrationQuery; StudentLock/TermAccess/SectionControl ports; EnrollmentRepository; IdempotencyStore; RegistrationSetVersionService; FinalEnrollmentSnapshotter. | RegistrationService là cổng duy nhất thay enrollment. Transaction khóa Student trước Section, lấy snapshot tín chỉ, gọi CreditPolicy, rồi ghi hoặc từ chối. Query trả current total cho S-03/S-05; repository/guards hiện thực khóa PostgreSQL; snapshotter chỉ ghi kết quả cuối kỳ. |
-| MOD-005 Fees | FeeCalculator; CohortYearResolver; CurrencyRoundingPolicy; FeeQuoteQuery. | Tính công thức baseline từ tín chỉ × giá niên khóa × (1 + 0,1 × năm Khóa); không cộng tổng kỳ và không quyết định quyền đăng ký. |
-| MOD-006 Documents/QR | SchedulePdfService; RegistrationCertificateService; QrTokenService; QrVerificationService; VerificationProjectionBuilder. | Dựng PDF từ projection hiện hành; token ký HMAC với key id; verify MAC constant-time/version; projection chỉ xuất allowlist. |
-| MOD-007 Audit | AdminAuditWriter; OperationalLogAdapter; AuditRetentionCommand. | Ghi audit cùng transaction mutation Admin; khi mutation thất bại ghi bằng transaction riêng sau rollback; redaction; retention command chạy có kiểm soát. |
-| MOD-008 CreditPolicy | `ICreditPolicy` contract; `CreditPolicy` pure implementation; `CreditDecision`/`CreditLimitExceeded` result. | Nhận current active credits và số tín chỉ lớp yêu cầu; quyết định chính xác tổng ≤20, trả projected total và reason. Không query DB, không lock/transaction, không biết user role/GPA, không sửa Enrollment. |
+| MOD-001 Identity | `AuthController` / `LoginPageModel` / `RefreshHandler` / `LogoutHandler` → `AuthenticateUser` / `RefreshFamily` / `LogoutFamily`; Entities: `AuthSession`, `RefreshToken`, `StudentAccount` (có factory `Create`, `Lock`, `Unlock`, `ConsumeAndRotate`, `RevokeFamily`); `JwtIssuer` / `JwtCookieWriter`; `Argon2idPasswordHasherAdapter`; `AdminScopeAuthorizer`. | Page/controller chỉ bind và áp antiforgery (khi dùng cookie). Access JWT có `sub`, `sid`, `jti`; không chứa role/scope làm nguồn quyền. Adapter dùng Argon2id `65536 KiB / 3 / 2`; authorizer kiểm session/account và đọc quyền hiện hành; account operations ghi audit. |
+| MOD-002 Catalog | `L2BundleReader` (Adapter CSV/JSON → DTO trung lập) → `BundleValidator` → `StagingRepository` → `CatalogActivator`; Entities: `L2ImportBatch` (`Create`, `MarkActivated`, `Reject`), `TermCourseOffering`, `Section`, `ScheduleSlot`; `CatalogQueryService`; `CourseScopeResolver`. | Reader chuyển format vật lý thành DTO trung lập; validator kiểm liên kết/độ đủ; activator publish nguyên batch; query service cung cấp dữ kiện read-only. |
+| MOD-003 Periods | Entities: `AcademicTerm` (`Create`, `Close`), `RegistrationCampaign` (`Create`, `CloseEarly`, `IsOpenAt`); `HalfOpenWindow` (Value Object); `CampaignPolicy`; `PeriodManagementService`; `TermLifecycleService`; `TermClosureCoordinator`. | Kiểm scope/khung giờ/dataset; đóng sớm; orchestration đóng kỳ trong transaction và gọi public `FinalizeTerm` port của MOD-004. |
+| MOD-004 Registration | Entities: `Enrollment` (`Create`), `RegistrationSet` (`Create`, `BumpVersion`), `SectionRegistrationControl` (`Create`, `Lock`, `Unlock`), `TermHistory`; `IRegistrationRule` (Strategy/Specification: `AccountActiveRule`, `CampaignWindowRule`, `CourseScopeRule`, `PrerequisiteRule`, `SameCourseRule`, `ScheduleConflictRule`, `CapacityRule`, `CreditLimitRule`); `RegistrationService`; `RegistrationPolicy`; `CreditSnapshotReader`; `CurrentRegistrationQuery`; `IdempotencyStore`; `FinalEnrollmentSnapshotter`. | `RegistrationService` là cổng duy nhất thay enrollment. Transaction khóa Student trước Section, lấy snapshot tín chỉ, chạy tập luật `IRegistrationRule` (bao gồm adapter gọi `ICreditPolicy`), rồi ghi hoặc từ chối. |
+| MOD-005 Fees | `IFeeFormulaStrategy` (Strategy) + `StandardCohortFeeStrategy`; `FeeCalculator`; `CohortYearResolver`; `Money` (Value Object); `FeeQuoteQuery`. | Tính công thức baseline từ tín chỉ × giá niên khóa × (1 + 0,1 × năm Khóa); không cộng tổng kỳ và không quyết định quyền đăng ký. |
+| MOD-006 Documents/QR | `QrTokenFactory` (Factory) + `QrTokenService`; `SchedulePdfService`; `RegistrationCertificateService`; `QrVerificationService`; `VerificationProjectionBuilder`; `QrTokenPayload` (Value Object). | Dựng PDF từ projection hiện hành; tạo/ký token `handle.version.exp.key_id.mac` bằng HMAC với `key_id` và hạn `exp`; verify MAC constant-time, `exp` và `version`; projection chỉ xuất allowlist. |
+| MOD-007 Audit | Entity: `AdminAuditEvent` (`Create`); `AdminAuditWriter`; `OperationalLogAdapter`; `AuditRetentionCommand`. | Ghi audit cùng transaction mutation Admin; khi mutation thất bại ghi bằng transaction riêng sau rollback; redaction; retention command chạy có kiểm soát. |
+| MOD-008 CreditPolicy | `ICreditPolicy` contract; `CreditPolicy` pure implementation; `CreditDecision` / `CreditLimitExceeded` result. | Nhận current active credits và số tín chỉ lớp yêu cầu; quyết định chính xác tổng ≤20, trả projected total và reason. Không query DB, không lock/transaction, không biết user role/GPA, không sửa Enrollment. |
 
-- Ưu tiên composition: Use case service nhận các port nhỏ qua constructor; policy/checker là dependency, không kế thừa service base có business behavior.
-- Domain policy là hàm xác định, nhận facts bất biến và trả decision/reason. Razor PageModel không truy cập repository, không tính fee, không tự đếm chỗ và không quyết định quyền.
-- EF Core entity/migration nằm trong Infrastructure của module sở hữu dữ liệu. Module khác chỉ nhận DTO/port; composition root đăng ký implementation. Một database không đồng nghĩa được truy cập bảng module khác tùy ý.
+### 6.3 Design Patterns áp dụng ngay trong baseline
 
-### 6.2 Điểm mở rộng cho FUT-01..05
+| Design Pattern | Nơi áp dụng cụ thể | Lý do chọn |
+|---|---|---|
+| **Factory Method** | `AcademicTerm.Create`, `RegistrationCampaign.Create`, `Enrollment.Create`, `RegistrationSet.Create`, `AuthSession.Create`, `QrTokenFactory` | Ngăn tạo đối tượng ở trạng thái không hợp lệ (ví dụ `Guid.Empty`, `End <= Start`, thiếu khoa với `FacultyAdmin`); tập trung logic tạo token QR có `exp` và HMAC. |
+| **Strategy / Specification** | `IRegistrationRule` (gồm các luật phạm vi, tiên quyết, trùng lịch, cùng môn, sức chứa, hạn mức tín chỉ) và `IFeeFormulaStrategy` | Cho phép thêm/sửa và unit-test từng luật đăng ký hoặc công thức phí độc lập mà không phình `if/else` trong `RegistrationService`/`FeeCalculator`. |
+| **Adapter** | `Argon2idPasswordHasherAdapter` (bọc thư viện Argon2id sau `IPasswordHasher<TUser>`), `IL2BundleSource` (chuyển gói CSV/JSON thành DTO trung lập) | Cô lập phụ thuộc bên thứ ba và định dạng ngoài; thay package/nguồn dữ liệu không phải sửa domain. |
+| **Decorator / Middleware** *(hạ tầng .NET)* | `CorrelationIdMiddleware`, `SecurityHeadersMiddleware`, pipeline authorization/antiforgery, DI container | Tách cross-cutting concerns (correlation id, security headers, logging) khỏi PageModel và API Controller. |
+
+### 6.4 Sơ đồ lớp tầng Domain (Class Diagram)
+
+```mermaid
+classDiagram
+  class AcademicTerm {
+    +Guid Id
+    +Guid SchoolYearId
+    +TermCode Code
+    +TermStatus Status
+    +DateTimeOffset? ClosedAtUtc
+    +Create(schoolYearId, code)$ AcademicTerm
+    +Close(nowUtc) void
+    +EnsureOpen() void
+  }
+
+  class RegistrationCampaign {
+    +Guid Id
+    +Guid TermId
+    +HalfOpenWindow Window
+    +bool IsClosedEarly
+    +Create(termId, window, targets)$ RegistrationCampaign
+    +IsOpenAt(instantUtc) bool
+    +CloseEarly(nowUtc) void
+  }
+
+  class HalfOpenWindow {
+    <<value object>>
+    +DateTimeOffset StartUtc
+    +DateTimeOffset EndUtc
+    +Create(startUtc, endUtc)$ HalfOpenWindow
+    +Contains(instantUtc) bool
+  }
+
+  class StudentAccount {
+    +Guid Id
+    +string StudentCode
+    +Guid FacultyId
+    +Guid MajorId
+    +Guid CohortId
+    +bool IsLocked
+    +Lock() void
+    +Unlock() void
+    +EnsureActive() void
+  }
+
+  class AuthSession {
+    +Guid Id
+    +Guid UserId
+    +DateTimeOffset IdleExpiresAtUtc
+    +DateTimeOffset AbsoluteExpiresAtUtc
+    +DateTimeOffset? RevokedAtUtc
+    +Create(userId, nowUtc, idleTtl, absTtl)$ AuthSession
+    +ConsumeAndRotate(oldDigest, newDigest, nowUtc) RefreshToken
+    +RevokeFamily(nowUtc, reason) void
+  }
+
+  class RefreshToken {
+    +Guid Id
+    +Guid SessionId
+    +string TokenDigest
+    +DateTimeOffset? ConsumedAtUtc
+    +Create(sessionId, digest, expiresAtUtc)$ RefreshToken
+    +Consume(nowUtc) void
+  }
+
+  class SectionRegistrationControl {
+    +Guid SectionId
+    +bool IsAcceptingEnrollments
+    +Create(sectionId)$ SectionRegistrationControl
+    +Lock(actorId, nowUtc) void
+    +Unlock(actorId, nowUtc) void
+  }
+
+  class Enrollment {
+    +Guid Id
+    +Guid StudentId
+    +Guid TermId
+    +Guid CourseIdentityId
+    +Guid SectionId
+    +DateTimeOffset CreatedAtUtc
+    +Create(studentId, termId, courseId, sectionId, nowUtc)$ Enrollment
+  }
+
+  class RegistrationSet {
+    +Guid Id
+    +Guid StudentId
+    +Guid TermId
+    +string Handle
+    +int Version
+    +Create(studentId, termId, handle)$ RegistrationSet
+    +BumpVersion() int
+  }
+
+  class Credits {
+    <<value object>>
+    +int Value
+    +Create(value)$ Credits
+  }
+
+  class Money {
+    <<value object>>
+    +decimal AmountVnd
+    +FromRoundedVnd(rawAmount)$ Money
+  }
+
+  class ScheduleSlot {
+    <<value object>>
+    +DayOfWeek Day
+    +TimeOnly Start
+    +TimeOnly End
+    +Create(day, start, end)$ ScheduleSlot
+    +OverlapsWith(other) bool
+  }
+
+  class IRegistrationRule {
+    <<interface>>
+    +Evaluate(context) RuleOutcome
+  }
+
+  class ICreditPolicy {
+    <<interface>>
+    +Evaluate(currentActiveCredits, requestedCredits) CreditDecision
+  }
+
+  AcademicTerm "1" --> "*" RegistrationCampaign : has
+  RegistrationCampaign *-- HalfOpenWindow
+  AuthSession "1" --> "*" RefreshToken : rotates
+  RegistrationSet "1" --> "*" Enrollment : versions
+  IRegistrationRule <|.. CourseScopeRule
+  IRegistrationRule <|.. PrerequisiteRule
+  IRegistrationRule <|.. ScheduleConflictRule
+  IRegistrationRule <|.. CapacityRule
+  IRegistrationRule <|.. CreditLimitRule
+  CreditLimitRule --> ICreditPolicy : delegates
+  ScheduleConflictRule ..> ScheduleSlot : checks
+  Enrollment ..> Credits : counts
+```
+
+### 6.5 Sơ đồ trạng thái các thực thể có vòng đời (State Diagram)
+
+```mermaid
+stateDiagram-v2
+  state "AcademicTerm" as Term {
+    [*] --> TermOpen : Create()
+    TermOpen --> TermClosed : Close()
+    TermClosed --> [*]
+  }
+
+  state "RegistrationCampaign" as Camp {
+    [*] --> CampActive : Create()
+    CampActive --> CampClosedEarly : CloseEarly()
+    CampActive --> CampEnded : now >= EndUtc
+    CampClosedEarly --> [*]
+    CampEnded --> [*]
+  }
+
+  state "AuthSession" as Sess {
+    [*] --> SessActive : Create()
+    SessActive --> SessActive : ConsumeAndRotate()
+    SessActive --> SessRevoked : Logout / Lock / PasswordChange / Replay
+    SessActive --> SessExpired : idle or absolute expiry
+    SessRevoked --> [*]
+    SessExpired --> [*]
+  }
+```
+
+### 6.6 Điểm mở rộng cho FUT-01..05
 
 | Thay đổi dự báo | Điểm mở rộng/pattern | Chỉ dấu thiết kế đang dùng sai |
 |---|---|---|
@@ -273,12 +524,12 @@ Mỗi module là phần C# độc lập về trách nhiệm trong một app/depl
 
 Route/page của luồng đăng nhập thuộc MOD-001 Identity; route xác minh QR ở mục 7.6 là public độc lập. Lifetime và chính sách token giữ nguyên ADR-05.
 
-- `GET/POST /dang-nhap`: POST cần antiforgery. Khi thông tin đúng và tài khoản active, tạo session/family; phát access JWT 15 phút và refresh token opaque ngẫu nhiên tối thiểu 256 bit. Cookie access `cr_access` và cookie refresh `cr_refresh` đều host-only (không đặt `Domain`), `HttpOnly`, `Secure`, `SameSite=Strict`; access cookie `Path=/`, refresh cookie `Path=/auth/refresh`. Access cookie `Expires` cùng JWT; refresh cookie `Expires` ở absolute expiry 30 ngày, trong khi server vẫn kiểm idle expiry 7 ngày. Không đưa token vào localStorage/sessionStorage.
-- `POST /auth/refresh`: same-origin, cần antiforgery token trong request; chỉ nhận refresh cookie. Client dùng single-flight giữa các tab. Trong transaction, Identity khóa family/session và token hiện hành, xác nhận account active, chưa revoke, chưa consumed và chưa hết idle/absolute expiry; đánh dấu token cũ đã tiêu thụ, tạo token ngẫu nhiên mới và chỉ lưu SHA-256 digest. Idle expiry được gia hạn 7 ngày nhưng không vượt absolute expiry 30 ngày. Phát access JWT mới 15 phút và refresh cookie mới; family/session id và absolute expiry không đổi.
-- Digest của token đã tiêu thụ được giữ đến khi family hết hạn. Nếu token đã tiêu thụ bị gửi lại, Identity đánh dấu family revoked và yêu cầu đăng nhập lại. Token sai/hết hạn/revoked không tạo token mới; xóa cookie và chuyển người dùng về `/dang-nhap`.
-- `POST /dang-xuat`: cần antiforgery token; revoke family hiện tại phía server rồi xóa cả hai cookie. Khóa tài khoản hoặc đổi mật khẩu revoke mọi family của tài khoản.
+- `GET/POST /dang-nhap` (Razor) và `POST /api/auth/login` (REST API): POST Razor/cookie cần antiforgery. Khi thông tin đúng và tài khoản active, tạo session/family; phát access JWT 15 phút và refresh token opaque ngẫu nhiên tối thiểu 256 bit. Với Razor/browser, cookie access `cr_access` và cookie refresh `cr_refresh` đều host-only (không đặt `Domain`), `HttpOnly`, `Secure`, `SameSite=Strict`; access cookie `Path=/`, refresh cookie `Path=/auth/refresh`. Access cookie `Expires` cùng JWT; refresh cookie `Expires` ở absolute expiry 30 ngày, trong khi server vẫn kiểm idle expiry 7 ngày. Với `/api/auth/login`, API trả thêm access/refresh token trong JSON body để Swagger UI hoặc API client dùng `Authorization: Bearer <access JWT>`. Không đưa token vào localStorage/sessionStorage của trình duyệt.
+- `POST /auth/refresh` (cookie + antiforgery) và `POST /api/auth/refresh` (REST API JSON): client browser dùng single-flight giữa các tab. Trong transaction, Identity khóa family/session và token hiện hành, xác nhận account active, chưa revoke, chưa consumed và chưa hết idle/absolute expiry; đánh dấu token cũ đã tiêu thụ, tạo token ngẫu nhiên mới và chỉ lưu SHA-256 digest. Idle expiry được gia hạn 7 ngày nhưng không vượt absolute expiry 30 ngày. Phát access JWT mới 15 phút và refresh token mới; family/session id và absolute expiry không đổi.
+- Digest của token đã tiêu thụ được giữ đến khi family hết hạn. Nếu token đã tiêu thụ bị gửi lại, Identity đánh dấu family revoked và yêu cầu đăng nhập lại. Token sai/hết hạn/revoked không tạo token mới; với browser thì xóa cookie và chuyển về `/dang-nhap`, với API thì trả `401 Unauthorized` dạng `ProblemDetails`.
+- `POST /dang-xuat` (cookie + antiforgery) và `POST /api/auth/logout`: revoke family hiện tại phía server rồi xóa cả hai cookie (nếu có). Khóa tài khoản hoặc đổi mật khẩu revoke mọi family của tài khoản.
 - JWT ký RS256; `kid` chọn khóa xác minh. Private key nằm ngoài DB và container image; public key cũ chỉ được giữ tới hết thời hạn access JWT đã phát bằng key đó. JWT chỉ mang subject, session id, token id và claim kỹ thuật cần xác thực.
-- Mọi page/handler được bảo vệ xác minh JWT, session chưa revoke và account còn active; role/department scope được đọc từ trạng thái hiện hành phía server trước khi truy cập object. Khi access hết hạn, client gọi refresh cùng origin rồi lặp lại request phù hợp. V-01 không dùng các cookie hay session đăng nhập này.
+- Mọi page/handler/API endpoint được bảo vệ xác minh JWT (từ `Authorization: Bearer` trên `/api/**` hoặc từ `cr_access` cookie), session chưa revoke và account còn active; role/department scope được đọc từ trạng thái hiện hành phía server trước khi truy cập object. Không đủ xác thực trả `401`; đủ xác thực nhưng sai quyền/ngoài scope trả `403`. Khi access hết hạn, client gọi refresh rồi lặp lại request phù hợp. V-01 và `/api/verify/{token}` không dùng token đăng nhập này.
 
 **Sequence thành công:**
 
@@ -371,16 +622,16 @@ Hủy là mutation độc lập; lớp bị Admin khóa vẫn hủy được khi
     Sinh viên (đăng nhập) → ExportCertificate(actor,term)
     Documents → Registration current list + Identity profile + Catalog schedule
     Nếu list rỗng: NoCurrentEnrollment; không render PDF/QR mới
-    Nếu có lớp: dùng handle + version hiện tại, ký handle.version.keyId.mac
-    Documents → PDF bytes: tên/MSSV/kỳ/lớp/lịch/tín chỉ/tổng tín chỉ/giờ xuất/QR
-    Người ngoài (không session) → GET /xac-minh/{token}
-    QrVerificationService: parse token → kiểm HMAC constant-time → kiểm handle/version hiện tại
+    Nếu có lớp: dùng handle + version hiện tại + exp (tính từ ngày UTC của issuedAt + TTL mặc định 30 ngày, cắt tối đa tại thời điểm đóng học kỳ), ký handle.version.exp.keyId.mac
+    Documents → PDF bytes: tên/MSSV/kỳ/lớp/lịch/tín chỉ/tổng tín chỉ/giờ xuất/giờ hết hạn/QR
+    Người ngoài (không session) → GET /xac-minh/{token} hoặc GET /api/verify/{token}
+    QrVerificationService: parse token → kiểm HMAC constant-time → kiểm nowUtc < exp → kiểm handle/version hiện tại
     Nếu hợp lệ: build allowlist current data + lookup time → no-store response
-    Nếu sai/cũ/không có handle: generic invalid response, không gọi PII projection
+    Nếu sai/hết hạn/cũ/không có handle: generic invalid response, không gọi PII projection
 
 - PDF render failure không thay đổi enrollment/version/token; Sinh viên thử xuất lại. Mutation đăng ký/hủy trong lúc export được phân xử bằng consistent read; phiếu mang timestamp và list của cùng version.
 - Nếu QR key/config không đọc được, public verification fail closed và log lỗi vận hành đã redact; không trả payload một phần. Operator khôi phục secret/key config; người dùng thử lại sau.
-- QR stale sau add/cancel thành công chỉ hiện thông báo chung; Sinh viên phải xuất phiếu mới. Failed/no-op/retry không làm đổi version.
+- QR stale sau add/cancel thành công hoặc quá `exp` (mặc định 30 ngày, cắt tại thời điểm đóng học kỳ) chỉ hiện thông báo chung; Sinh viên phải xuất phiếu mới. Failed/no-op/retry trong cùng ngày không làm đổi version hoặc token.
 - Verify endpoint rate-limit, HTTPS, Cache-Control no-store, referrer policy hạn chế; raw URL/token không ghi structured log.
 
 ## 8. Validation, lỗi, log, naming và cấu trúc thư mục
@@ -412,6 +663,14 @@ Hủy là mutation độc lập; lớp bị Admin khóa vẫn hủy được khi
     CourseReg.sln
     src/
       CourseReg.Web/
+        Api/
+          AuthController.cs
+          SectionsController.cs
+          RegistrationsController.cs
+          DocumentsController.cs
+          AdminPeriodsController.cs
+          AdminSectionsController.cs
+          AdminStudentsController.cs
         Pages/Identity/
         Pages/Student/
         Pages/Admin/
@@ -450,11 +709,11 @@ Hủy là mutation độc lập; lớp bị Admin khóa vẫn hủy được khi
       backup-restore/
 
 - Project reference một chiều từ Web/composition root tới contracts/modules. Module chỉ thấy contract cần dùng; không project-reference entity/Infrastructure nội bộ module khác. Shared transaction port/clock/ActorContext nằm trong Contracts/Common; `ICreditPolicy` thuộc riêng Contracts/CreditPolicy và không kéo Registration/DB vào contract.
-- CI do Mảng 1 sở hữu chạy restore/build/analyzer và test command; test files/evidence do Mảng 4 sở hữu. Pipeline chạy PostgreSQL integration/browser acceptance, migration validation và dependency scan sau khi các suite sẵn sàng; image build/scan dùng Docker do Mảng 3 sở hữu. Không dùng SQLite để thay race/integration.
+- CI do Mảng 1 sở hữu chạy restore/build/analyzer, test command (`xUnit + Moq + WebApplicationFactory` và thu thập coverage bằng `Coverlet` với mục tiêu **≥ 50%**, upload báo cáo coverage artifact và hiển thị badge trạng thái ở `README.md`) và dependency check; test files/evidence do Mảng 4 sở hữu. Pipeline chạy PostgreSQL integration/browser acceptance và migration validation khi các suite sẵn sàng; Docker/Compose do Mảng 3 sở hữu. Không dùng SQLite để thay race/integration.
 
 ## 9. Kế hoạch test và kiểm chứng
 
-Các TEST-xx dưới đây là thiết kế test case cho Dev/QA, chưa phải kết quả chạy. Mỗi case chỉ pass khi quan sát được cả trạng thái dữ liệu và phản hồi UI/API; test database concurrency dùng PostgreSQL thật theo ADR-11.
+Các TEST-xx dưới đây là thiết kế test case cho Dev/QA, chưa phải kết quả chạy. Unit test dùng **xUnit + Moq** (kiểm tra hành vi thực sự), API integration test dùng **`WebApplicationFactory`**, đo độ bao phủ mã nguồn bằng **Coverlet (mục tiêu ≥ 50%)**; mỗi case chỉ pass khi quan sát được cả trạng thái dữ liệu và phản hồi UI/API; test database concurrency dùng PostgreSQL thật theo ADR-11.
 
 | ID / loại | Dữ liệu mẫu | Kết quả mong đợi; tiêu chí bao phủ |
 |---|---|---|
@@ -480,18 +739,18 @@ Các TEST-xx dưới đây là thiết kế test case cho Dev/QA, chưa phải k
 | TEST-20 Integration + browser: lịch PDF và preview | SV có A/B hiện hành, C chưa đăng ký, D đã hủy; xem lịch C rồi export. | Lịch preview C không reserve seat; PDF chứa A/B và mọi buổi tương ứng, không C/D/fee. Bao phủ AC-SCHED-01..03. |
 | TEST-21 Unit + browser: phí | 3 tín chỉ, 500.000 VND, cohort year 1 và 2; nhiều môn; thiếu rate. | Quote lần lượt 1.650.000 và 1.800.000 theo rounding; mỗi môn hiển thị riêng, không có tổng kỳ; thiếu rate chặn mở đợt. Bao phủ AC-FEE-01..05. |
 | TEST-22 Integration: audit/retention | Admin đổi period/section/account thành công và lỗi; audit và system-error log quá 90 ngày; enrollment snapshot có cùng thời điểm. | Audit success cùng mutation, failure có actor/action/target/outcome sau rollback; purge audit/system-error log cũ không xóa snapshot; log không chứa payload/token. Bao phủ AC-AUDIT-01,02; NFR-07,09. |
-| TEST-23 Browser + integration: PDF/QR mới | SV có 1+ current enrollment, export; sau đó cancel lớp cuối, thử export. | PDF đủ name/MSSV/term/classes/schedule/credits per class/total/export time/QR; không fee; sau hủy lớp cuối không export được. Bao phủ AC-QR-01,06. |
-| TEST-24 Browser/security integration: verify | Token đúng, token cũ sau add/cancel, token random, token với MSSV/ID thay vì token; caller anonymous. | Token đúng hiển thị current allowlist + lookup time; stale/fake/unknown đều cùng nội dung không PII; MSSV không tra được. Bao phủ AC-QR-02..05. |
+| TEST-23 Browser + integration: PDF/QR mới | SV có 1+ current enrollment, export; sau đó cancel lớp cuối, thử export. | PDF đủ name/MSSV/term/classes/schedule/credits per class/total/export time/expiry time/QR; không fee; sau hủy lớp cuối không export được. Bao phủ AC-QR-01,06. |
+| TEST-24 Browser/security integration: verify | Token đúng còn hạn, token đúng nhưng quá `exp` (hoặc sau đóng học kỳ), token cũ sau add/cancel, token random, token bị sửa `exp`, token với MSSV/ID thay vì token; caller anonymous. | Token đúng còn hạn hiển thị current allowlist + lookup time; expired/tampered/stale/fake/unknown đều cùng nội dung không PII; MSSV không tra được. Bao phủ AC-QR-02..05,08. |
 | TEST-25 Integration: QR retry/no-op/mobile | Export token v1; fail add, no-op/retry request; success add; mở cũ/mới trên mobile. | Fail/no-op/retry giữ QR hiện hành; success mutation rotate version; old generic invalid, new valid; trang valid không yêu cầu login. Bao phủ AC-QR-03,07; SCN-13..17. |
 | TEST-26 Browser acceptance: luồng SV/trạng thái | Synthetic SV thao tác xem/list/detail/register/cancel/current/history/fee/export; fixture success, empty, validation failure, timeout. | Tất cả chức năng ROLE-01 dùng được; loading/success/error/empty khác biệt, tiếng Việt, rejection không thành success. Bao phủ AC-UI-01,04. |
 | TEST-27 Browser + authorization acceptance: UI Admin | Admin Khoa/Admin cấp cao thử mọi nav/action; thử URL/object ngoài scope; assert không có roster/history/CRUD L2. | Chỉ nav/action hợp quyền; higher admin có close-term; server deny bypass; lớp/account/campaign views đúng. Bao phủ AC-UI-02,06. |
 | TEST-28 Browser responsive/accessibility smoke | S-03/04/05/06/08, A-02/03/04/05, V-01 ở 360, 768, 1280 CSS px; bàn phím/focus, text dài và quét từ điện thoại trong mạng lab không cần Internet. | Nút/thông tin thiết yếu không bị cắt/che; không cần desktop; public QR không login và không có lookup input. Bao phủ AC-UI-03,05; NFR-12. |
 | TEST-29 Performance acceptance | 1.000 account, 200 section, 50 SV gần đồng thời; profile browse/schedule/register/cancel. | p95 list/schedule ≤3s, register/cancel ≤5s; báo cáo runtime/PG/workload; không vượt capacity. Bao phủ NFR-01..04. |
-| TEST-30 Security test: Argon2id | Seed synthetic account, kiểm hash stored PHC, login đúng/sai, nâng parameter, burst login. | Salt riêng, không plaintext, đúng password verify, wrong password deny, rehash khi cần; không OOM/rate limit đúng. Bao phủ NFR-16, ADR-16. |
-| TEST-31 Security acceptance: ASVS/TLS/CORS | Evidence matrix ASVS 5.0 L2 và Top 10:2025; HTTPS/HTTP, allowed/disallowed origins, cookies, CSRF, headers, dependency scan. | HTTPS enforced, HSTS/Secure cookie đúng, exact allowlist và CSRF pass; không còn finding Critical/High chưa xử lý; lưu evidence. Bao phủ NFR-17. |
-| TEST-32 Container + synthetic-data check | Build bàn giao từ Docker image/Compose; inspect seed và source. | App chạy container, DB volume bền khi restart, mã app backend/frontend là C#, dataset chỉ synthetic, secret ngoài image. Bao phủ NFR-10,14,15,19. |
+| TEST-30 Security test: Argon2id | Seed synthetic account, kiểm hash stored PHC (`m=65536 KiB, t=3, p=2`), login đúng/sai, nâng parameter, burst login. | Salt riêng, tham số đúng `65536/3/2`, không plaintext, đúng password verify, wrong password deny, rehash khi cần; không OOM/rate limit đúng. Bao phủ NFR-16, ADR-16. |
+| TEST-31 Security acceptance: ASVS/TLS/CORS/API | Evidence matrix ASVS 5.0 L2 và Top 10:2025; HTTPS/HTTP, allowed/disallowed origins, cookies, CSRF, headers, Swagger UI, `ProblemDetails`, `401` vs `403`, dependency scan. | HTTPS enforced, HSTS/Secure cookie đúng, exact allowlist và CSRF cho cookie-auth pass; Swagger/API trả đúng HTTP verb/status code và `ProblemDetails`; không còn finding Critical/High chưa xử lý; lưu evidence. Bao phủ NFR-17. |
+| TEST-32 Container + synthetic-data check | Build bàn giao từ multi-stage Docker image/Compose; gõ `docker compose up` trên DB trống; inspect seed và source. | App chạy container, PostgreSQL có healthcheck và volume bền khi restart, migration + seed (≥3 nhóm/Khoa, ≥5 môn/lớp, ≥10 SV) tự chạy không cần thao tác tay, mã app là C#, dataset chỉ synthetic, secret ngoài image. Bao phủ NFR-10,14,15,19. |
 | TEST-33 Restore rehearsal | Hai lần từ lab host sạch, backup mã hóa ngoài host, image/config/secrets theo runbook. | Full stack đăng nhập được trong ≤30 phút, mất ≤24h data; lưu restore point, thời gian, image/tag và kết quả. Bao phủ NFR-06,18,19 và SPIKE-02. |
-| TEST-34 Auth lifecycle acceptance: browser + security integration | Tài khoản synthetic Student/Admin, signing key `kid`, session family; thử access expiry 15 phút, refresh token idle 7 ngày và absolute 30 ngày, refresh rotation/replay, logout, account lock, password change, role/scope change, hai tab refresh đồng thời. Gửi POST login/refresh/logout/register/Admin thiếu/sai antiforgery; kiểm access/refresh cookies và QR public. | JWT signature/issuer/audience/expiry/session được xác minh; login hợp lệ phát access JWT + refresh token; access hết hạn refresh hợp lệ; mỗi refresh tiêu thụ token cũ và gia hạn idle nhưng không vượt absolute; hai tab dùng single-flight; idle/absolute expiry hoặc revoked từ chối; replay thu hồi cả family; logout revoke family; lock/password change revoke mọi phiên; role/scope mới có hiệu lực ngay; cookie `HttpOnly`, `Secure`, `SameSite=Strict`, refresh cookie chỉ gửi tới handler; POST thiếu antiforgery bị từ chối; không lưu token phía client storage; QR public không yêu cầu đăng nhập. Bao phủ NFR-20, ADR-05 và auth-related NFR-08. |
+| TEST-34 Auth lifecycle acceptance: browser + API + security integration | Tài khoản synthetic Student/Admin, signing key `kid`, session family; thử access expiry 15 phút, refresh token idle 7 ngày và absolute 30 ngày, refresh rotation/replay, logout, account lock, password change, role/scope change, hai tab refresh đồng thời; thử gọi `/api/**` bằng cả `Authorization: Bearer` (trên Swagger/`WebApplicationFactory`) lẫn cookie, kiểm `401` vs `403`. Gửi POST login/refresh/logout/register/Admin xác thực cookie thiếu/sai antiforgery; kiểm access/refresh cookies và QR public. | JWT signature/issuer/audience/expiry/session được xác minh; login hợp lệ phát access JWT + refresh token; Bearer và cookie đều phân biệt đúng `401`/`403`; access hết hạn refresh hợp lệ; mỗi refresh tiêu thụ token cũ và gia hạn idle nhưng không vượt absolute; hai tab dùng single-flight; idle/absolute expiry hoặc revoked từ chối; replay thu hồi cả family; logout revoke family; lock/password change revoke mọi phiên; role/scope mới có hiệu lực ngay; cookie `HttpOnly`, `Secure`, `SameSite=Strict`, refresh cookie chỉ gửi tới handler; POST cookie thiếu antiforgery bị từ chối; không lưu token phía client storage; QR public không yêu cầu đăng nhập. Bao phủ NFR-20, ADR-05 và auth-related NFR-08. |
 | TEST-35 Credit policy + transaction + UI acceptance | Unit inputs 18+2, 19+2; PostgreSQL fixture có enrollment hiện hành cùng kỳ và lớp 1/2 tín chỉ; hai request song song cùng Student; Sinh viên fixture có nhiều mức học lực; browser S-03/S-05. | 18+2 được chấp nhận, projected/current total là 20; 19+2 bị từ chối, tổng vẫn 19 và UI nêu vượt mức 20; hủy hợp lệ làm tổng giảm và cho đăng ký lớp khác nếu tổng mới ≤20; race tổng 19 với lớp 1 và 2 không thể cho cả hai thành công, tổng cuối ≤20; mức học lực không làm đổi quyết định; S-03 và S-05 hiển thị tổng hiện hành, không có nhãn/số tín chỉ còn lại. Bao phủ AC-CREDIT-01..05 và SCN-18. |
 
 ### 9.1 Gắn kịch bản BA với test
@@ -541,11 +800,11 @@ Các TEST-xx dưới đây là thiết kế test case cho Dev/QA, chưa phải k
 
 | Tiêu chí | Đánh giá | Chỗ cần lưu ý / quyết định |
 |---|---|---|
-| SRP | Tốt: UI binding, luật đăng ký, nguồn L2, phí, QR và audit có chủ sở hữu riêng. | RegistrationService điều phối nhiều port nhưng không chứa renderer/hash/import; giữ use case orchestration mỏng. |
-| OCP | Đạt có giới hạn: L2 source adapter, fee formula version và identity adapter có chỗ mở rộng tương ứng FUT. | Không dựng extension framework cho FUT-03 trước khi có nghiệp vụ. Sửa luật vẫn phải review REQ/CR và thêm test. |
-| LSP | Không dựa vào kế thừa nghiệp vụ. | Contract implementation phải giữ cùng nghĩa result/error và transaction semantics; không có subtype để thay đổi quyền. |
-| ISP | Public ports hẹp theo capability, DTO read-only cụ thể. | Tránh một ICourseRegService lớn; tách query, mutation, term-finalizer khi contract được cài. |
-| DIP | PageModel/use case phụ thuộc port; infra PostgreSQL/PDF/Argon2/HMAC được inject. | Composition root nối module; không để domain gọi static provider/EF context. |
+| SRP | Tốt: UI binding/API controller, rich domain entities, luật đăng ký (`IRegistrationRule`), nguồn L2, phí, QR và audit có chủ sở hữu riêng. | `RegistrationService` điều phối giao dịch và gọi tập luật nhưng không chứa renderer/hash/import; giữ use case orchestration mỏng. |
+| OCP | Đạt tốt: tập luật `IRegistrationRule` (Strategy/Specification), `IFeeFormulaStrategy`, `IL2BundleSource` (Adapter) và `Argon2idPasswordHasherAdapter` cho phép mở rộng không sửa luồng lõi. | Không dựng extension framework dư thừa ngoài phạm vi. Sửa luật nghiệp vụ vẫn phải review REQ/CR và thêm test. |
+| LSP | Đạt qua interface/strategy: mọi `IRegistrationRule`, `IFeeFormulaStrategy`, `ICreditPolicy` và repository port đều tuân thủ cùng hợp đồng result/error và semantics giao dịch. | Không tạo subtype để lách quyền hoặc đổi ngữ nghĩa lỗi ngoài hợp đồng. |
+| ISP | Public ports hẹp theo capability, DTO read-only cụ thể. | Tránh một `ICourseRegService` lớn; tách query, mutation, term-finalizer khi contract được cài. |
+| DIP | PageModel/API Controller/use case phụ thuộc port; infra PostgreSQL/PDF/Argon2/HMAC được inject. | Composition root (`Program.cs`) nối module; không để domain gọi static provider/EF context. |
 | Coupling | Thấp ở mã nguồn: module đi qua contract, không import entity/DbContext lẫn nhau. | Registration cần facts từ Identity/Periods/Catalog và dùng chung transaction; đây là coupling nghiệp vụ chủ ý để bảo đảm đúng đắn, cần PostgreSQL integration tests. |
 | Cohesion | Cao: Catalog giữ L2 facts, Registration giữ enrollment + class registration state, Periods giữ kỳ/đợt, Fees chỉ tính, Documents chỉ xuất/xác minh, Audit chỉ log Admin/system. | Trường L2 và SectionRegistrationControl phải giữ tách chủ sở hữu để Admin đổi trạng thái không sửa bản gốc. |
 | Testability | Cao: policy/calculation thuần có unit tests; lock/constraint/import/rollback dùng PostgreSQL; role/mobile/QR dùng browser acceptance; restore/security có rehearsal/evidence. | Mock không thay race test; không tuyên bố đạt NFR security/restore trước khi evidence thật có kết quả. |
@@ -571,21 +830,21 @@ Task được chia theo module và file sở hữu để các Mảng không cùn
 - Slice: tạo solution/project C# cho modular monolith, shared common contracts và Razor shell; dựng CI restore/build/format-analyzer/dependency check, có bước chạy test suite khi Mảng 4 bổ sung. CI không build image/container.
 - Phụ thuộc: không có.
 - File sở hữu: solution/project scaffold, `CourseReg.Contracts/Common/**`, workflow CI. Không sở hữu Dockerfile, Compose hay test case.
-- DoD: solution restore/build được; CI chạy nhất quán; test command được tích hợp; health/readiness không lộ PII; không có secret trong source. Docker thuộc TASK-03 riêng.
+- DoD: solution restore/build được; CI chạy nhất quán (kèm xuất/upload coverage artifact khi có `tests/`); `README.md` có badge trạng thái CI; test command được tích hợp; health/readiness không lộ PII; không có secret trong source. Docker thuộc TASK-03 riêng.
 
 ### TASK-02 — Xác thực cốt lõi JWT/refresh (Mảng 1)
 
 - Slice: login/logout, refresh handler, access JWT, session/family store, refresh digest/rotation/replay detection, cookie/CSRF và current-role authorization theo ADR-05; không phụ trách trang QR public.
 - Phụ thuộc: TASK-01, TASK-17 (AuditWriter contract).
 - File sở hữu: `Modules/Identity/**`, `CourseReg.Contracts/Identity/**`, `Pages/Identity/**`, security/auth configuration. Không sửa `Pages/Verify/**` hoặc test suite của Mảng 4.
-- DoD: access JWT 15 phút; refresh opaque ≥256 bit, idle 7 ngày/absolute 30 ngày, rotate mỗi lần; digest cũ nhận diện replay và revoke cả family; logout revoke family; lock/password change revoke mọi session; HttpOnly/Secure/SameSite=Strict; refresh cookie chỉ gửi tới handler; antiforgery cho POST; role/scope được đọc hiện hành phía server. Mảng 4 xác minh theo TEST-34.
+- DoD: access JWT 15 phút; refresh opaque ≥256 bit, idle 7 ngày/absolute 30 ngày, rotate mỗi lần; digest cũ nhận diện replay và revoke cả family; logout revoke family; lock/password change revoke mọi session; Argon2id đúng tham số `65536 KiB / 3 / 2`; Razor/browser giữ `HttpOnly/Secure/SameSite=Strict` + antiforgery; REST API `/api/auth/**` hỗ trợ thêm `Authorization: Bearer` cho Swagger UI và phân biệt rõ `401`/`403`; role/scope được đọc hiện hành phía server. Mảng 4 xác minh theo TEST-34.
 
 ### TASK-03 — Docker Container và Compose (Mảng 3)
 
-- Slice: đóng gói web và PostgreSQL cho lab/demo, persistent volume, health dependencies, cấu hình qua environment/secret ngoài image.
+- Slice: đóng gói web (Razor + REST API/Swagger) và PostgreSQL cho lab/demo, multi-stage Dockerfile, persistent volume, health dependencies, tự chạy EF migration và seed dữ liệu mẫu idempotent (≥3 Khoa/Ngành, ≥5 học phần/lớp, ≥10 Sinh viên) khi khởi động dev/demo, cấu hình qua environment/secret ngoài image.
 - Phụ thuộc: TASK-01.
 - File sở hữu: `Dockerfile`, `.dockerignore`, Compose và mẫu cấu hình môi trường trong `ops/compose/**`. Không sửa solution scaffold hoặc CI workflow của TASK-01.
-- DoD: dựng và chạy app từ container; restart web không mất DB; secret không bake vào image; mạng lab dùng được cho xác minh QR. Mảng 4 kiểm tra gói bàn giao bằng TEST-32.
+- DoD: `docker compose up` tự dựng, migrate, seed và chạy app ngay không cần bước thủ công; restart web không mất DB; có healthcheck; secret không bake vào image; mạng lab dùng được cho xác minh QR. Mảng 4 kiểm tra gói bàn giao bằng TEST-32.
 
 ### TASK-04 — Dữ liệu L2, môn, lớp và tiên quyết (Mảng 2)
 
@@ -662,14 +921,14 @@ Task được chia theo module và file sở hữu để các Mảng không cùn
 - Slice: export certificate từ projection của Registration/Identity/Catalog; chứa QR version hiện hành.
 - Phụ thuộc: TASK-08, TASK-09.
 - File sở hữu: `Modules/Documents/RegistrationCertificate/**`, `Pages/Student/Documents/Certificate/**`; không sửa Registration transaction hoặc auth handlers.
-- DoD: chỉ export khi còn lớp hiện hành; PDF có allowlist, credits/tổng tín chỉ và issuedAt, không học phí; opaque handle/version/HMAC; retry cùng version cho cùng token; không log raw token. Acceptance trong TEST-23/25.
+- DoD: chỉ export khi còn lớp hiện hành; PDF có allowlist, credits/tổng tín chỉ, issuedAt và expiryAt, không học phí; token ký HMAC dạng `handle.version.exp.key_id.mac` (TTL mặc định 30 ngày, cắt tối đa tại thời điểm đóng học kỳ); retry cùng version/ngày cho cùng token; không log raw token. Acceptance trong TEST-23/25.
 
 ### TASK-15 — Xác minh QR công khai (Mảng 4)
 
-- Slice: anonymous V-01 verify token, status hiện hành và trang lỗi generic. Đây là xác minh QR, không phải đăng nhập cốt lõi của TASK-02.
+- Slice: anonymous V-01 và `GET /api/verify/{token}` verify token, kiểm `exp` và `version` hiện hành, trang/response lỗi generic. Đây là xác minh QR, không phải đăng nhập cốt lõi của TASK-02.
 - Phụ thuộc: TASK-14.
 - File sở hữu: `Modules/Documents/QrVerification/**`, `Pages/Verify/**`; không gọi Identity session/auth middleware và không sửa `Pages/Identity/**`.
-- DoD: không login/search-by-ID; stale/fake/unknown có response chung không PII; allowlist hiện hành + lookup time; no-store/rate limit/HTTPS; responsive 360px và dùng được trong lab. Acceptance trong TEST-24/25/28.
+- DoD: không login/search-by-ID; expired/tampered/stale/fake/unknown có response chung không PII; allowlist hiện hành + lookup time; no-store/rate limit/HTTPS; responsive 360px và dùng được trong lab. Acceptance trong TEST-24/25/28.
 
 ### TASK-16 — Backup và restore rehearsal (Mảng 3)
 
@@ -690,11 +949,11 @@ Task được chia theo module và file sở hữu để các Mảng không cùn
 - Slice: sở hữu test suite unit/integration/browser, map AC/SCN/NFR, kiểm PostgreSQL concurrency/auth/QR/security, coverage report và video demo end-to-end.
 - Phụ thuộc: TASK-01..TASK-17.
 - File/artifact sở hữu: `tests/**`, ma trận coverage/evidence và video demo; CI chạy chúng nhưng workflow do Mảng 1 sở hữu. Mảng 4 báo lỗi cho Mảng sở hữu feature để sửa file implementation.
-- DoD: TEST-01..TEST-35 có kết quả và trace tới AC/NFR; report coverage được lưu, không bỏ test để làm đẹp số; video demo thể hiện các luồng đã chốt, gồm đăng nhập JWT/refresh ở mức người dùng, hạn mức và QR public. Không tuyên bố pass cho case chưa chạy.
+- DoD: TEST-01..TEST-35 có kết quả và trace tới AC/NFR; dùng `xUnit + Moq`, `WebApplicationFactory` và đo coverage bằng `Coverlet` với ngưỡng **≥ 50%**; report coverage được lưu và upload từ CI, không bỏ test để làm đẹp số; video demo thể hiện các luồng đã chốt, gồm đăng nhập JWT/refresh (cả web lẫn Swagger UI), hạn mức và QR public có hạn hiệu lực. Không tuyên bố pass cho case chưa chạy.
 
 ## Bảng truy vết: REQ → UI/luồng hoặc MOD → ADR → TEST → TASK
 
-Mọi REQ trong DOC-BA-001 v1.9 được liên kết ít nhất một UI/luồng hoặc module, một ADR, một TEST và một TASK. NFR-20 cùng AC-CREDIT-01..05 được truy vết riêng; test case bao phủ trực tiếp AC được nêu ở mục 9.
+Mọi REQ trong DOC-BA-001 v1.10 được liên kết ít nhất một UI/luồng hoặc module, một ADR, một TEST và một TASK. NFR-20 cùng AC-CREDIT-01..05 được truy vết riêng; test case bao phủ trực tiếp AC được nêu ở mục 9.
 
 | REQ và nguồn | UI/luồng hoặc MOD | ADR liên quan | TEST | TASK |
 |---|---|---|---|---|
@@ -774,7 +1033,7 @@ Mỗi ID AC bên dưới được nêu đầy đủ và trỏ tới ít nhất m
 | AC-PERIOD-01, AC-PERIOD-02, AC-PERIOD-03, AC-PERIOD-04, AC-PERIOD-05, AC-PERIOD-06 | TEST-05 |
 | AC-PREREQ-01, AC-PREREQ-02, AC-PREREQ-03 | TEST-08 |
 | AC-QR-01, AC-QR-06 | TEST-23 |
-| AC-QR-02, AC-QR-04, AC-QR-05 | TEST-24 |
+| AC-QR-02, AC-QR-04, AC-QR-05, AC-QR-08 | TEST-24 |
 | AC-QR-03, AC-QR-07 | TEST-25 |
 | AC-REG-01, AC-REG-02 | TEST-09 |
 | AC-REG-03, AC-REG-04 | TEST-11 |

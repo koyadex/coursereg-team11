@@ -10,4 +10,4 @@ Bộ tài liệu này mô tả phạm vi nghiệp vụ, kiến trúc và thiết
 4. [Quyết định kiến trúc](adr/) — phương án, lý do và hệ quả của từng quyết định.
 5. [Quy ước đóng góp](CONTRIBUTING.md) — branch, commit và pull request.
 
-Baseline nghiệp vụ hiện hành là DOC-BA-001 v1.9. Việc triển khai được tích hợp qua pull request; CI được thiết lập trong TASK-01.
+Baseline nghiệp vụ hiện hành là DOC-BA-001 v1.10. Việc triển khai được tích hợp qua pull request; CI được thiết lập trong TASK-01.
