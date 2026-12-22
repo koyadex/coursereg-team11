@@ -95,7 +95,7 @@ flowchart LR
 
 ## Bước 3 — Các ADR
 
-Mỗi quyết định chi tiết nằm trong một file ADR độc lập dưới `docs/adr/`. ADR-01..16 đều ở trạng thái đề xuất; yêu cầu nghiệp vụ được dẫn nguồn theo ID baseline hoặc NFR-A-01..05. Các quyết định đã được tích hợp vào DOC-BA-001 v1.9. Các giả định còn lại không chặn Architect và đều có ID/rủi ro trong baseline.
+Mỗi quyết định chi tiết nằm trong một file ADR độc lập dưới `docs/adr/`. ADR-01..16 đều ở trạng thái đề xuất; yêu cầu nghiệp vụ được dẫn nguồn theo ID baseline hoặc NFR-A-01..05. Các quyết định đã được tích hợp vào DOC-BA-001 v1.10. Các giả định còn lại không chặn Architect và đều có ID/rủi ro trong baseline.
 
 ## Ràng buộc kiến trúc bắt buộc cho Design và Dev
 
@@ -164,7 +164,7 @@ Mỗi quyết định chi tiết nằm trong một file ADR độc lập dưới
 
 ## Tác động nghiệp vụ gửi BA
 
-**Nguồn:** DOC-BA-001 v1.9. Các mục dưới đây tóm tắt tác động tới người sử dụng theo baseline đã xác nhận.
+**Nguồn:** DOC-BA-001 v1.10. Các mục dưới đây tóm tắt tác động tới người sử dụng theo baseline đã xác nhận.
 
 1. **ADR-03 — Hai đăng ký gần đồng thời của cùng Sinh viên:** hệ thống tuần tự hóa theo Sinh viên. Yêu cầu sau đọc lại danh sách đã commit, kiểm tra lại lịch/môn và hạn mức tín chỉ. Nếu tổng hiện hành là 18 và hai lớp yêu cầu mỗi lớp 2 tín chỉ, tối đa một yêu cầu thành công; tổng không vượt 20.
 2. **REQ-CREDIT-01, ADR-03 — Hạn mức chung:** đúng 20 tín chỉ được phép; yêu cầu làm tổng vượt 20 bị từ chối. Hủy lớp giảm tổng hiện hành. Mức trần giống nhau cho mọi Sinh viên, không xét học lực. Tìm lớp và Lớp của tôi chỉ hiển thị tổng hiện hành, không hiển thị số còn lại hay tín chỉ tốt nghiệp.
@@ -183,7 +183,7 @@ Mỗi quyết định chi tiết nằm trong một file ADR độc lập dưới
 
 **Quyết định kiến trúc:** Modular monolith với 4 lớp Clean Architecture bên trong từng module; C#/.NET 10 LTS + ASP.NET Core Razor Pages kết hợp Controller-based JSON REST API + Swagger UI + `ProblemDetails` (RFC 9457), PostgreSQL 17; Rich Domain Model với factory method và tối thiểu 3 Design Pattern thực tế; import L2 staged/atomic; transaction + row locks + idempotency cho đăng ký/hủy; `CreditPolicy` tách khỏi `Registration`; JWT access + refresh token (hỗ trợ cả cookie `HttpOnly` và `Authorization: Bearer` cho REST API); RBAC/scope server-side; Argon2id (`65536 KiB / 3 / 2`); QR opaque handle + version + `exp` + HMAC; xUnit + Moq + WebApplicationFactory + Coverlet (≥50%); Docker multi-stage + Compose zero-touch; HTTPS + restrictive CORS + OWASP ASVS 5.0 L2 evidence; không worker/broker/microservice. Chi tiết tại `docs/adr/ADR-01` đến `ADR-16`.
 
-**Rà soát tác động nghiệp vụ:** Các hệ quả dưới đây được đối chiếu với DOC-BA-001 v1.9. Các thay đổi trong baseline v1.9 đã được tích hợp; không còn câu hỏi cần Chủ dự án quyết định cho các lựa chọn kiến trúc này. Chi tiết giao cho Design gồm cấu trúc trang/endpoint refresh, schema/session, ánh xạ interface `CreditPolicy` vào application contract và wireframe hiển thị tổng tín chỉ; giữ nguyên semantics/ownership đã chốt ở trên.
+**Rà soát tác động nghiệp vụ:** Các hệ quả dưới đây được đối chiếu với DOC-BA-001 v1.10. Các thay đổi trong baseline v1.10 đã được tích hợp; không còn câu hỏi cần Chủ dự án quyết định cho các lựa chọn kiến trúc này. Chi tiết giao cho Design gồm cấu trúc trang/endpoint refresh, schema/session, ánh xạ interface `CreditPolicy` vào application contract và wireframe hiển thị tổng tín chỉ; giữ nguyên semantics/ownership đã chốt ở trên.
 
 ## Bước 6 — Tự phản biện
 
@@ -209,4 +209,4 @@ Không còn câu hỏi nghiệp vụ cần Chủ dự án trả lời trước k
 
 ## Trạng thái bàn giao
 
-Kiến trúc/ADR là đề xuất dựa trên DOC-BA-001 v1.9; Các quyết định đã được tích hợp. Các giả định còn lại không chặn Architect. Design chốt cấu trúc trang/endpoint, schema token/session, ánh xạ application contract và wireframe tổng tín chỉ theo ranh giới kiến trúc ở trên. Design không đổi lifetime/quy tắc token hoặc chuyển việc khóa/snapshot/transaction đăng ký sang `CreditPolicy`; Mảng 1 và Mảng 3 tiếp tục sửa phần thuộc chủ sở hữu tương ứng. Chỉ tuyên bố security acceptance sau khi QA có evidence theo ADR-15/16.
+Kiến trúc/ADR là đề xuất dựa trên DOC-BA-001 v1.10; các quyết định đã được tích hợp. Các giả định còn lại không chặn Architect. Design chốt cấu trúc trang/endpoint, schema token/session, ánh xạ application contract và wireframe tổng tín chỉ theo ranh giới kiến trúc ở trên. Design không đổi lifetime/quy tắc token hoặc chuyển việc khóa/snapshot/transaction đăng ký sang `CreditPolicy`; Mảng 1 và Mảng 3 tiếp tục sửa phần thuộc chủ sở hữu tương ứng. Chỉ tuyên bố security acceptance sau khi QA có evidence theo ADR-15/16.
