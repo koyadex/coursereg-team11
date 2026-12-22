@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CourseReg.Contracts</RootNamespace>
+    <AssemblyName>CourseReg.Contracts</AssemblyName>
+  </PropertyGroup>
+</Project>

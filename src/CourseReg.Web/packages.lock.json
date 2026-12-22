@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "coursereg.contracts": {
+        "type": "Project"
+      },
+      "coursereg.modules.audit": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.catalog": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.creditpolicy": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.documents": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.fees": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.identity": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.periods": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      },
+      "coursereg.modules.registration": {
+        "type": "Project",
+        "dependencies": {
+          "CourseReg.Contracts": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CourseReg.Modules.Catalog</RootNamespace>
+    <AssemblyName>CourseReg.Modules.Catalog</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CourseReg.Contracts\CourseReg.Contracts.csproj" />
+  </ItemGroup>
+</Project>
