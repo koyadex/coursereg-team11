@@ -8,6 +8,9 @@ public sealed partial class CorrelationIdMiddleware
     public const string HeaderName = "X-Correlation-Id";
     public const string HttpContextItemKey = "CourseReg.CorrelationId";
 
+    private static readonly Func<ILogger, string, IDisposable?> BeginCorrelationScope =
+        LoggerMessage.DefineScope<string>("CorrelationId:{CorrelationId}");
+
     private readonly RequestDelegate _next;
     private readonly ILogger<CorrelationIdMiddleware> _logger;
 
@@ -32,7 +35,8 @@ public sealed partial class CorrelationIdMiddleware
             return Task.CompletedTask;
         });
 
-        using (_logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+        // Dùng DefineScope với message template để tránh CA1848 và hiển thị rõ giá trị trên Simple/JSON console formatter.
+        using (BeginCorrelationScope(_logger, correlationId))
         {
             await _next(context);
         }

@@ -18,7 +18,20 @@ public sealed class ErrorModel : PageModel
 
     public string CorrelationId { get; private set; } = string.Empty;
 
-    public void OnGet()
+    // ExceptionHandlerMiddleware giữ nguyên HTTP method gốc khi re-execute /Error nên cần xử lý các method phổ biến.
+    public void OnGet() => LoadCorrelationId();
+
+    public void OnPost() => LoadCorrelationId();
+
+    public void OnPut() => LoadCorrelationId();
+
+    public void OnDelete() => LoadCorrelationId();
+
+    public void OnPatch() => LoadCorrelationId();
+
+    public void OnHead() => LoadCorrelationId();
+
+    private void LoadCorrelationId()
     {
         CorrelationId = _correlationContext.CorrelationId;
     }
