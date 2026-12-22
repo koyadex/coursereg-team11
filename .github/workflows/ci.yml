@@ -77,13 +77,27 @@ jobs:
       - name: Check deprecated dependencies (report)
         run: dotnet list CourseReg.sln package --deprecated --include-transitive
 
-      # Bộ kiểm thử thuộc Mảng 4 (tests/**); CI sẽ tự chạy khi có project test trong solution.
-      - name: Run test suite
+      # Bộ kiểm thử thuộc Mảng 4 (tests/**); CI tự chạy xUnit và thu thập coverage (Coverlet) khi có project test.
+      - name: Run test suite with coverage
         shell: bash
         run: |
           set -euo pipefail
           if find tests -name '*.csproj' 2>/dev/null | grep -q .; then
-            dotnet test CourseReg.sln --configuration Release --no-build --verbosity normal
+            rm -rf TestResults
+            dotnet test CourseReg.sln \
+              --configuration Release \
+              --no-build \
+              --verbosity normal \
+              --collect:"XPlat Code Coverage" \
+              --results-directory TestResults
           else
             echo "No test projects found under tests/ yet (owned by Mang 4 / TASK-18). Skipping dotnet test."
           fi
+
+      - name: Upload coverage report artifact
+        if: always() && hashFiles('TestResults/**/coverage.cobertura.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: ignore
