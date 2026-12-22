@@ -2,9 +2,9 @@
 
 **Mã tài liệu:** DOC-BA-001
 
-**Phiên bản:** 1.9 — hạn mức chung 20 tín chỉ mỗi học kỳ
+**Phiên bản:** 1.10 — bổ sung thời hạn hiệu lực QR kết hợp thu hồi theo version
 
-**Trạng thái:** Baseline v1.9, được Chủ dự án xác nhận
+**Trạng thái:** Baseline v1.10, cập nhật theo định hướng hoàn thiện đồ án IN4211
 
 **Đối tượng sử dụng:** Chủ dự án và các thành viên phân tích, thiết kế, phát triển, kiểm thử, vận hành
 
@@ -21,7 +21,7 @@ Các mã SRC dưới đây trỏ tới đề bài ban đầu, các quyết đị
 | SRC-05 | Quyết định Chủ dự án về phiếu/QR: dùng làm chứng cứ đăng ký cho bên ngoài trường; bên giữ QR không cần tài khoản; tra cứu công khai chỉ qua QR; hiển thị trạng thái đăng ký hiện tại và thời điểm tra cứu, không hiển thị học phí. |
 | SRC-06 | Quyết định Chủ dự án về frontend: có frontend cho Sinh viên, Admin và bên xác minh QR; web responsive cho máy tính/điện thoại, tiếng Việt, ưu tiên thao tác dễ hiểu, trạng thái/lỗi rõ và dùng được trên điện thoại. |
 | SRC-07 | Chủ dự án xác nhận người ngoài trường quét QR sẽ mở trang xác minh web responsive bằng tiếng Việt, dễ đọc trên điện thoại. |
-| SRC-08 | Mỗi lần danh sách môn đăng ký đổi thành công, QR cũ mất hiệu lực và hệ thống tạo QR mới cho danh sách mới. QR hết hiệu lực không được xác minh; chỉ cho xuất phiếu mới khi còn ít nhất một lớp hiện hành. QR còn hiệu lực khi dữ liệu tương ứng còn được lưu và danh sách chưa đổi. |
+| SRC-08 | Mỗi lần danh sách môn đăng ký đổi thành công, QR cũ mất hiệu lực và hệ thống tạo QR mới cho danh sách mới. QR hết hiệu lực hoặc hết hạn không được xác minh; chỉ cho xuất phiếu mới khi còn ít nhất một lớp hiện hành. QR có thời hạn hiệu lực theo chính sách cấu hình (mặc định 30 ngày kể từ ngày xuất và không vượt quá thời điểm đóng học kỳ), đồng thời vẫn bị thu hồi ngay khi danh sách thay đổi. |
 | SRC-09 | Bổ sung yêu cầu Chủ dự án về C#, Docker Container, Argon2id cho mật khẩu, và có bằng chứng nghiệm thu bảo mật liên quan OWASP, HTTPS và CORS (2026-12-21). |
 | SRC-10 | Chủ dự án xác nhận RPO tối đa 24 giờ và RTO tối đa 30 phút khi mất toàn bộ máy chủ lưu trữ. |
 | SRC-11 | Chủ dự án chấp nhận mục tiêu tải demo gồm tối đa 1.000 tài khoản Sinh viên, 200 lớp, 50 Sinh viên thao tác gần đồng thời; p95 xem danh sách/lịch ≤3 giây, p95 đăng ký/hủy ≤5 giây. |
@@ -46,7 +46,7 @@ Các mã SRC dưới đây trỏ tới đề bài ban đầu, các quyết đị
 - CTX-02 L2 là nguồn cung cấp toàn bộ dữ liệu chuẩn bị cho CourseReg. L2 cung cấp dữ liệu đã chuẩn bị; các quy trình bên trong L2 nằm ngoài phạm vi CourseReg.
 - CTX-03 Đồ án dùng bộ dữ liệu giả được chuẩn bị trước. CourseReg không cần kết nối trực tiếp thời gian thực tới L2.
 - CTX-04 Mục tiêu là cho Sinh viên đăng ký lớp học phần đúng điều kiện, kiểm soát chỗ khi có yêu cầu đồng thời, cho xem lịch để cân nhắc và cho xem lịch sử đăng ký cuối cùng theo học kỳ.
-- CTX-05 Phiếu có QR giúp bên ngoài trường kiểm tra lịch học được khai báo có khớp đăng ký thật trong CourseReg hay không. Bên ngoài không cần tài khoản. Mỗi lần danh sách ghi danh đổi thành công, QR cũ mất hiệu lực và một QR mới được tạo; chỉ QR ứng với danh sách hiện hành mới được xác minh. QR hợp lệ không hết hạn theo thời gian khi dữ liệu còn được lưu và danh sách chưa đổi.
+- CTX-05 Phiếu có QR giúp bên ngoài trường kiểm tra lịch học được khai báo có khớp đăng ký thật trong CourseReg hay không. Bên ngoài không cần tài khoản. Mỗi lần danh sách ghi danh đổi thành công, QR cũ mất hiệu lực và một QR mới được tạo; chỉ QR ứng với danh sách hiện hành và còn hạn sử dụng mới được xác minh. QR có thời hạn hiệu lực cấu hình được (mặc định 30 ngày, không vượt quá thời điểm đóng học kỳ) và sẽ cần xuất lại phiếu khi hết hạn hoặc sau khi đổi danh sách.
 - CTX-06 [Giả định] Đây là đồ án/demo, không phải cam kết vận hành production cho toàn trường. Nếu dùng dữ liệu thật hoặc triển khai cho trường, cần đánh giá lại riêng quyền riêng tư, vận hành và mức phục hồi.
 - CTX-07 Dự án có frontend; UI/UX là mối quan tâm của Chủ dự án. Giao diện phục vụ Sinh viên, Admin và bên xác minh QR, là web responsive dùng được trên máy tính/điện thoại và hiển thị bằng tiếng Việt.
 
@@ -416,7 +416,7 @@ Các mã SRC dưới đây trỏ tới đề bài ban đầu, các quyết đị
 
 #### REQ-QR-01 **Mô tả:** Sinh viên có thể xuất phiếu đăng ký học phần có QR để gửi cho bên ngoài trường (ví dụ đơn vị thực tập). Bên nhận quét QR để kiểm tra thông tin đăng ký hiện tại của Sinh viên trong CourseReg.
 
-**Quy tắc:** Phiếu hiển thị họ tên, MSSV, học kỳ, danh sách lớp/học phần và lịch học tại thời điểm xuất; bên nhận không cần đăng nhập và không có chức năng tìm kiếm/tra cứu sinh viên khác. Trang xác minh của QR đang hiệu lực hiển thị họ tên, MSSV, học kỳ, danh sách lớp/học phần và lịch học thuộc danh sách ghi danh hiện hành, cùng thời điểm tra cứu; không hiển thị học phí. Mỗi lần danh sách ghi danh thay đổi thành công, QR trước đó mất hiệu lực và hệ thống tạo QR mới cho danh sách mới. Yêu cầu bị từ chối hoặc gửi lại một thao tác đã thành công mà không làm đổi danh sách không làm QR mất hiệu lực. QR hết hiệu lực chỉ hiện thông báo chung, không lộ họ tên, MSSV, lớp hoặc lịch. QR không hết hạn theo thời gian khi dữ liệu tương ứng còn được lưu và danh sách chưa đổi. Nếu Sinh viên hủy lớp cuối cùng, QR trước đó mất hiệu lực và không thể xuất phiếu mới cho tới khi có ít nhất một lớp hiện hành. Mã QR không chứng minh người đang cầm giấy là chính Sinh viên. Phiếu ghi thời điểm xuất; trang xác minh ghi riêng thời điểm tra cứu.
+**Quy tắc:** Phiếu hiển thị họ tên, MSSV, học kỳ, danh sách lớp/học phần, lịch học và thời điểm hết hạn tại thời điểm xuất; bên nhận không cần đăng nhập và không có chức năng tìm kiếm/tra cứu sinh viên khác. Trang xác minh của QR đang hiệu lực hiển thị họ tên, MSSV, học kỳ, danh sách lớp/học phần và lịch học thuộc danh sách ghi danh hiện hành, cùng thời điểm tra cứu; không hiển thị học phí. Mỗi lần danh sách ghi danh thay đổi thành công, QR trước đó mất hiệu lực và hệ thống tạo QR mới cho danh sách mới. Yêu cầu bị từ chối hoặc gửi lại một thao tác đã thành công mà không làm đổi danh sách không làm QR mất hiệu lực. QR có thời hạn hiệu lực cấu hình được (mặc định 30 ngày kể từ ngày xuất và không vượt quá thời điểm đóng học kỳ); khi hết hạn, QR không còn được xác minh dù danh sách chưa đổi và Sinh viên phải xuất phiếu mới. QR hết hiệu lực, hết hạn hoặc sai chỉ hiện thông báo chung, không lộ họ tên, MSSV, lớp hoặc lịch. Nếu Sinh viên hủy lớp cuối cùng, QR trước đó mất hiệu lực và không thể xuất phiếu mới cho tới khi có ít nhất một lớp hiện hành. Mã QR không chứng minh người đang cầm giấy là chính Sinh viên. Phiếu ghi thời điểm xuất; trang xác minh ghi riêng thời điểm tra cứu.
 
 **Giả định trình bày:** [Giả định] Phiếu được xuất thành tệp PDF có thể tải xuống và in. Rủi ro nếu sai: cần đổi định dạng phiếu và cách người dùng lưu/in tài liệu.
 
@@ -429,6 +429,7 @@ Các mã SRC dưới đây trỏ tới đề bài ban đầu, các quyết đị
 - AC-QR-05 Cho trước người không có tài khoản chỉ biết MSSV của một Sinh viên, khi thử tìm thông tin mà không có QR hợp lệ, thì không thể tra cứu hồ sơ đăng ký của Sinh viên đó.
 - AC-QR-06 Cho trước Sinh viên hủy thành công lớp cuối cùng, khi Sinh viên mở chức năng xuất phiếu, thì phiếu mới không thể xuất được; QR cũ đã mất hiệu lực và người quét chỉ thấy thông báo chung không tiết lộ dữ liệu.
 - AC-QR-07 Cho trước Sinh viên có QR đang hiệu lực, khi yêu cầu thêm/hủy bị từ chối hoặc một lần gửi lại không làm đổi danh sách ghi danh, thì QR hiện hành vẫn được xác minh và cho thấy cùng danh sách.
+- AC-QR-08 Cho trước QR đúng chữ ký và đúng phiên bản hiện hành nhưng đã quá thời điểm hết hạn (mặc định 30 ngày kể từ ngày xuất hoặc sau khi học kỳ đóng), khi người nhận quét QR, thì trang chỉ hiện thông báo chung phiếu không còn hiệu lực và không lộ họ tên, MSSV, lớp hay lịch; Sinh viên xuất phiếu mới sẽ nhận QR còn hạn nếu vẫn còn lớp hiện hành.
 
 #### REQ-UI-01 **Mô tả:** CourseReg có frontend web responsive bằng tiếng Việt cho Sinh viên, Admin và bên xác minh QR, dùng được trên máy tính và điện thoại. UI/UX cần dễ dùng, làm rõ trạng thái thao tác và lỗi, đồng thời hỗ trợ sử dụng trên điện thoại.
 
@@ -584,7 +585,7 @@ Các mã SRC dưới đây trỏ tới đề bài ban đầu, các quyết đị
 - FUT-01 [Giả định] Nếu CourseReg được dùng thật, có thể cần đồng bộ/nhận dữ liệu L2 thường xuyên thay cho bộ dữ liệu chuẩn bị trước. Rủi ro nếu sai: effort và yêu cầu lỗi/mất kết nối có thể tăng đáng kể.
 - FUT-02 [Giả định] Trường có thể thay đổi đơn giá, hệ số hoặc cách tính phí theo niên khóa/đối tượng. Rủi ro nếu công thức hiện tại bị coi là bất biến, thay đổi sau này sẽ cần sửa yêu cầu và kiểm tra lại khoản dự kiến.
 - FUT-03 [Giả định] Trường có thể yêu cầu thanh toán, trạng thái nợ phí, thay đổi mức trần 20 tín chỉ hoặc thêm hạn mức theo nhóm, hàng chờ hoặc ngoại lệ học vụ. Các nội dung mở rộng này không nằm trong baseline hiện tại.
-- FUT-04 [Giả định] Trong 2 năm có thể cần quy tắc về thời hạn, thu hồi hoặc giới hạn người xem của phiếu/QR nếu chính sách bảo vệ dữ liệu thay đổi. Rủi ro nếu sai: dữ liệu học tập được chia sẻ lâu hơn hoặc rộng hơn chủ đích.
+- FUT-04 [Giả định] Trong 2 năm có thể cần điều chỉnh chính sách thời hạn, thêm thu hồi thủ công hoặc giới hạn người xem của phiếu/QR nếu chính sách bảo vệ dữ liệu thay đổi. Rủi ro nếu sai: dữ liệu học tập được chia sẻ lâu hơn hoặc rộng hơn chủ đích.
 - FUT-05 [Giả định] Có thể cần nhiều nguồn đăng nhập/quản trị hơn hai cấp Admin hiện tại; rủi ro là phạm vi quyền và kiểm toán cần mở rộng.
 
 ## 9. Giả định và rủi ro
@@ -607,7 +608,7 @@ Các mã SRC dưới đây trỏ tới đề bài ban đầu, các quyết đị
 
 ## 10. Câu hỏi còn mở
 
-- CLOSE-01 Quy tắc xác minh QR, thời hạn theo dữ liệu, thu hồi sau thay đổi danh sách, mạng demo, dữ liệu cũ, tải, khôi phục và kiểm chứng bảo mật đã được chốt; không còn câu hỏi nghiệp vụ cần Chủ dự án trả lời trước khi Architect tiếp tục. Các giả định còn lại và rủi ro của chúng được liệt kê theo ID ở mục 9; chi tiết giao diện/định dạng L2 thuộc wireframe hoặc Developer Specification.
+- CLOSE-01 Quy tắc xác minh QR, thời hạn hiệu lực kết hợp thu hồi theo version sau thay đổi danh sách, mạng demo, dữ liệu cũ, tải, khôi phục và kiểm chứng bảo mật đã được chốt; không còn câu hỏi nghiệp vụ cần Chủ dự án trả lời trước khi Architect tiếp tục. Các giả định còn lại và rủi ro của chúng được liệt kê theo ID ở mục 9; chi tiết giao diện/định dạng L2 thuộc wireframe hoặc Developer Specification.
 
 ### Truy vết nguồn
 
