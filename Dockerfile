@@ -9,8 +9,8 @@ WORKDIR /src
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1
 
-# Copy cấu hình solution, props, lock file và từng .csproj trước để tận dụng Docker layer cache
-COPY global.json Directory.Build.props Directory.Packages.props CourseReg.sln ./
+# Copy global.json, props, lock file và từng .csproj trước để tận dụng Docker layer cache
+COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/CourseReg.Contracts/CourseReg.Contracts.csproj src/CourseReg.Contracts/packages.lock.json src/CourseReg.Contracts/
 COPY src/CourseReg.Web/CourseReg.Web.csproj src/CourseReg.Web/packages.lock.json src/CourseReg.Web/
 COPY src/Modules/Audit/CourseReg.Modules.Audit.csproj src/Modules/Audit/packages.lock.json src/Modules/Audit/
@@ -22,7 +22,8 @@ COPY src/Modules/Identity/CourseReg.Modules.Identity.csproj src/Modules/Identity
 COPY src/Modules/Periods/CourseReg.Modules.Periods.csproj src/Modules/Periods/packages.lock.json src/Modules/Periods/
 COPY src/Modules/Registration/CourseReg.Modules.Registration.csproj src/Modules/Registration/packages.lock.json src/Modules/Registration/
 
-RUN dotnet restore CourseReg.sln --locked-mode
+# Chỉ restore project Web và các project nó tham chiếu; solution còn chứa tests/** vốn không có trong build context
+RUN dotnet restore src/CourseReg.Web/CourseReg.Web.csproj --locked-mode
 
 COPY src/ src/
 RUN dotnet publish src/CourseReg.Web/CourseReg.Web.csproj \
