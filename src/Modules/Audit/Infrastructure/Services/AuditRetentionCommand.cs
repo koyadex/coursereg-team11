@@ -1,4 +1,5 @@
 using CourseReg.Contracts.Audit;
+using CourseReg.Contracts.Common;
 using CourseReg.Modules.Audit.Domain;
 using CourseReg.Modules.Audit.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,16 +11,20 @@ namespace CourseReg.Modules.Audit.Infrastructure.Services;
 public sealed partial class AuditRetentionCommand : IAuditRetentionCommand
 {
     private readonly IDbContextFactory<AuditDbContext> _dbContextFactory;
+    private readonly IClock _clock;
     private readonly ILogger<AuditRetentionCommand> _logger;
 
     public AuditRetentionCommand(
         IDbContextFactory<AuditDbContext> dbContextFactory,
+        IClock clock,
         ILogger<AuditRetentionCommand> logger)
     {
         ArgumentNullException.ThrowIfNull(dbContextFactory);
+        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(logger);
 
         _dbContextFactory = dbContextFactory;
+        _clock = clock;
         _logger = logger;
     }
 
@@ -35,6 +40,14 @@ public sealed partial class AuditRetentionCommand : IAuditRetentionCommand
         }
 
         DateTimeOffset cutoffUtc = beforeUtc.ToUniversalTime();
+        DateTimeOffset latestAllowedCutoffUtc = _clock.UtcNow.AddDays(-AuditRetentionConstants.DefaultRetentionDays);
+
+        if (cutoffUtc > latestAllowedCutoffUtc)
+        {
+            throw new AuditDomainException(
+                AuditErrorCodes.InvalidRetentionCutoff,
+                $"Retention cutoff must be at least {AuditRetentionConstants.DefaultRetentionDays} days in the past.");
+        }
 
         try
         {

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using CourseReg.Contracts.Audit;
 using CourseReg.Contracts.Common;
 using CourseReg.Modules.Audit.Domain;
@@ -11,23 +12,25 @@ namespace CourseReg.Modules.Audit.Infrastructure.Services;
 // Cài đặt ghi audit Admin append-only kèm structured logging đã lọc dữ liệu nhạy cảm theo ADR-09.
 public sealed partial class AdminAuditWriter : IAdminAuditWriter
 {
-    private readonly AuditDbContext _auditDbContext;
+    private static readonly TimeSpan FailedAuditWriteTimeout = TimeSpan.FromSeconds(10);
+
+    private readonly IDbTransactionAccessor _transactionAccessor;
     private readonly IDbContextFactory<AuditDbContext> _dbContextFactory;
     private readonly IClock _clock;
     private readonly ILogger<AdminAuditWriter> _logger;
 
     public AdminAuditWriter(
-        AuditDbContext auditDbContext,
+        IDbTransactionAccessor transactionAccessor,
         IDbContextFactory<AuditDbContext> dbContextFactory,
         IClock clock,
         ILogger<AdminAuditWriter> logger)
     {
-        ArgumentNullException.ThrowIfNull(auditDbContext);
+        ArgumentNullException.ThrowIfNull(transactionAccessor);
         ArgumentNullException.ThrowIfNull(dbContextFactory);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _auditDbContext = auditDbContext;
+        _transactionAccessor = transactionAccessor;
         _dbContextFactory = dbContextFactory;
         _clock = clock;
         _logger = logger;
@@ -47,12 +50,32 @@ public sealed partial class AdminAuditWriter : IAdminAuditWriter
                 "Committed admin audit action must have Succeeded outcome.");
         }
 
+        // Transaction đã kết thúc hoặc đã dispose cũng bị từ chối: Connection là null hoặc provider ném lỗi khi dùng lại.
+        DbTransaction? transaction = _transactionAccessor.Current;
+        if (transaction?.Connection is not { } connection)
+        {
+            throw new AuditDomainException(
+                AuditErrorCodes.TransactionRequired,
+                "Committed admin audit action must be written inside the active mutation transaction.");
+        }
+
         AdminAuditEvent auditEvent = AdminAuditEvent.FromEntry(entry, _clock.UtcNow);
 
         try
         {
-            _auditDbContext.AdminAuditEvents.Add(auditEvent);
-            await _auditDbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            // Context mới cho mỗi lần ghi để event lỗi không còn bị track và ghi lại ở lần sau.
+            await using AuditDbContext auditDbContext = await _dbContextFactory
+                .CreateDbContextAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            // Dùng chung connection của mutation; quyền commit/rollback/dispose vẫn thuộc transaction cha.
+            auditDbContext.Database.SetDbConnection(connection);
+            await auditDbContext.Database
+                .UseTransactionAsync(transaction, cancellationToken)
+                .ConfigureAwait(false);
+
+            auditDbContext.AdminAuditEvents.Add(auditEvent);
+            await auditDbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
             LogAdminAuditRecorded(
                 _logger,
@@ -80,9 +103,7 @@ public sealed partial class AdminAuditWriter : IAdminAuditWriter
     }
 
     // Ghi audit thất bại trên một DbContext và transaction riêng độc lập để không mất log khi mutation chính rollback.
-    public async Task WriteFailedAdminActionAsync(
-        AdminAuditEntry entry,
-        CancellationToken cancellationToken = default)
+    public async Task WriteFailedAdminActionAsync(AdminAuditEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
@@ -97,25 +118,20 @@ public sealed partial class AdminAuditWriter : IAdminAuditWriter
 
         try
         {
+            using CancellationTokenSource timeout = new(FailedAuditWriteTimeout);
+
             await using AuditDbContext isolatedContext = await _dbContextFactory
-                .CreateDbContextAsync(cancellationToken)
+                .CreateDbContextAsync(timeout.Token)
                 .ConfigureAwait(false);
 
+            // Dispose tự rollback nếu chưa commit, nên lỗi gốc không bị lỗi rollback che mất.
             await using IDbContextTransaction transaction = await isolatedContext.Database
-                .BeginTransactionAsync(cancellationToken)
+                .BeginTransactionAsync(timeout.Token)
                 .ConfigureAwait(false);
 
-            try
-            {
-                isolatedContext.AdminAuditEvents.Add(auditEvent);
-                await isolatedContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                throw;
-            }
+            isolatedContext.AdminAuditEvents.Add(auditEvent);
+            await isolatedContext.SaveChangesAsync(timeout.Token).ConfigureAwait(false);
+            await transaction.CommitAsync(timeout.Token).ConfigureAwait(false);
 
             LogAdminAuditRecorded(
                 _logger,

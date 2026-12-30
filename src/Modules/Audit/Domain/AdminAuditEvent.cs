@@ -168,6 +168,13 @@ public sealed class AdminAuditEvent
                 $"{paramName} cannot exceed {maxLength} characters.");
         }
 
+        if (trimmed.Any(char.IsControl))
+        {
+            throw new AuditDomainException(
+                AuditErrorCodes.InvalidEntry,
+                $"{paramName} cannot contain control characters.");
+        }
+
         return trimmed;
     }
 }

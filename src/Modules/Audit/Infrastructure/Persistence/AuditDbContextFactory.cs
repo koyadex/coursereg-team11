@@ -8,9 +8,8 @@ public sealed class AuditDbContextFactory : IDesignTimeDbContextFactory<AuditDbC
 {
     public AuditDbContext CreateDbContext(string[] args)
     {
-        string connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__CourseReg")
-            ?? Environment.GetEnvironmentVariable("COURSEREG_DB_CONNECTION")
-            ?? "Host=localhost;Port=5432;Database=coursereg;Username=postgres";
+        // Sinh migration không cần kết nối; lệnh cập nhật database sẽ báo lỗi rõ ràng nếu thiếu biến này thay vì trỏ nhầm về localhost.
+        string? connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
 
         DbContextOptionsBuilder<AuditDbContext> optionsBuilder = new();
         optionsBuilder.UseNpgsql(

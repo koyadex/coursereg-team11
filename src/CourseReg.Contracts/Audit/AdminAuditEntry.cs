@@ -98,6 +98,14 @@ public sealed record AdminAuditEntry
                 paramName);
         }
 
+        // Ký tự điều khiển có thể giả mạo dòng log hoặc bị PostgreSQL từ chối (U+0000).
+        if (trimmed.Any(char.IsControl))
+        {
+            throw new ArgumentException(
+                $"{paramName} cannot contain control characters.",
+                paramName);
+        }
+
         return trimmed;
     }
 }
