@@ -47,10 +47,13 @@ public static class IdentityServiceCollectionExtensions
         services.AddSingleton(Options.Create(jwtOptions));
         services.TryAddSingleton(environment);
 
-        services.AddDbContext<IdentityDbContext>(options =>
+        void ConfigureDbContextOptions(DbContextOptionsBuilder options) =>
             options.UseNpgsql(
                 connectionString,
-                npgsql => npgsql.MigrationsHistoryTable(IdentityDbContext.MigrationsHistoryTableName)));
+                npgsql => npgsql.MigrationsHistoryTable(IdentityDbContext.MigrationsHistoryTableName));
+
+        services.AddDbContext<IdentityDbContext>(ConfigureDbContextOptions, ServiceLifetime.Scoped);
+        services.AddDbContextFactory<IdentityDbContext>(ConfigureDbContextOptions, ServiceLifetime.Scoped);
 
         services.AddSingleton<IPasswordHasher<UserAccount>, Argon2idPasswordHasherAdapter<UserAccount>>();
         services.AddSingleton<PasswordHashingGate>();
@@ -61,6 +64,7 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<IIdentityAuthService, IdentityAuthService>();
         services.AddScoped<IActorResolver, IdentityActorResolver>();
         services.AddScoped<IStudentAccessReader, StudentAccessReader>();
+        services.AddScoped<IAdminStudentAccountService, AdminStudentAccountService>();
 
         return services;
     }
