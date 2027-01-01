@@ -16,6 +16,11 @@ public interface IIdentityAuthService
         string correlationId,
         CancellationToken cancellationToken = default);
 
+    // Tra phiên sở hữu refresh token (kể cả token đã tiêu thụ hoặc phiên hết hạn), không thay đổi trạng thái và không chứng minh phiên còn hiệu lực.
+    Task<RefreshSessionInfo?> FindRefreshSessionAsync(
+        string refreshToken,
+        CancellationToken cancellationToken = default);
+
     Task<OperationResult> LogoutAsync(
         Guid sessionId,
         string correlationId,

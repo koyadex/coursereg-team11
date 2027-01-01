@@ -8,5 +8,6 @@ public static class IdentityMessageKeys
     public const string SessionInvalid = "identity.session_invalid";
     public const string AccountLocked = "identity.account_locked";
     public const string AccountNotFound = "identity.account_not_found";
+    public const string AuthenticationBusy = "identity.authentication_busy";
     public const string InvalidInput = "identity.invalid_input";
 }

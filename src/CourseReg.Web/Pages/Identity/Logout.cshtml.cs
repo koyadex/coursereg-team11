@@ -1,19 +1,25 @@
-using CourseReg.Contracts.Common;
 using CourseReg.Contracts.Identity;
 using CourseReg.Web.Security;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace CourseReg.Web.Pages.Identity;
 
 // Thu hồi family phiên hiện tại và xóa cả hai cookie xác thực qua POST có antiforgery.
+// Giao diện dùng RefreshScopedRoute để trình duyệt gửi kèm cr_refresh, nhờ đó đăng xuất được cả khi access JWT đã hết hạn.
+[IgnoreAntiforgeryToken]
 public sealed class LogoutModel : PageModel
 {
-    private readonly IIdentityAuthService _authService;
+    public const string RefreshScopedRoute = IdentityConstants.RefreshCookiePath + "/dang-xuat";
 
-    public LogoutModel(IIdentityAuthService authService)
+    private readonly IIdentityAuthService _authService;
+    private readonly IAntiforgery _antiforgery;
+
+    public LogoutModel(IIdentityAuthService authService, IAntiforgery antiforgery)
     {
         _authService = authService;
+        _antiforgery = antiforgery;
     }
 
     public IActionResult OnGet() => RedirectToPage("/Index");
@@ -23,12 +29,19 @@ public sealed class LogoutModel : PageModel
         Response.Headers.CacheControl = "no-store";
         Response.Headers.Pragma = "no-cache";
 
-        ActorContext? actor = HttpContext.GetActorContext();
-        if (actor is not null)
+        Guid? sessionId = HttpContext.GetActorContext()?.SessionId ?? HttpContext.GetRefreshSession()?.SessionId;
+        if (sessionId is null)
         {
-            string correlationId = HttpContext.GetCorrelationId();
-            await _authService.LogoutAsync(actor.SessionId, correlationId, cancellationToken);
+            // Không còn phiên nào để thu hồi (ví dụ đã đăng xuất ở tab khác).
+            return RedirectToPage("/Identity/Login");
         }
+
+        if (!await _antiforgery.IsRequestValidAsync(HttpContext))
+        {
+            return BadRequest();
+        }
+
+        await _authService.LogoutAsync(sessionId.Value, HttpContext.GetCorrelationId(), cancellationToken);
 
         AuthCookieService.ClearAuthCookies(Response);
         return RedirectToPage("/Identity/Login");

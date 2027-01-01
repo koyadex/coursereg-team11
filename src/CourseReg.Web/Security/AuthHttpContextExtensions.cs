@@ -1,4 +1,5 @@
 using CourseReg.Contracts.Common;
+using CourseReg.Contracts.Identity;
 
 namespace CourseReg.Web.Security;
 
@@ -15,6 +16,8 @@ public static class AuthHttpContextExtensions
 {
     public const string ActorContextItemKey = "CourseReg.ActorContext";
     public const string AuthTransportItemKey = "CourseReg.AuthTransport";
+    public const string RefreshSessionItemKey = "CourseReg.RefreshSession";
+    public const string AccessTokenExpiryItemKey = "CourseReg.AccessTokenExpiry";
     public const string FacultyIdClaimType = "faculty_id";
 
     public static void SetActorContext(this HttpContext context, ActorContext actor)
@@ -44,6 +47,35 @@ public static class AuthHttpContextExtensions
         return context.Items.TryGetValue(AuthTransportItemKey, out object? value) && value is AuthTransport transport
             ? transport
             : AuthTransport.None;
+    }
+
+    public static void SetRefreshSession(this HttpContext context, RefreshSessionInfo session)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(session);
+        context.Items[RefreshSessionItemKey] = session;
+    }
+
+    public static RefreshSessionInfo? GetRefreshSession(this HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Items.TryGetValue(RefreshSessionItemKey, out object? value)
+            ? value as RefreshSessionInfo
+            : null;
+    }
+
+    public static void SetAccessTokenExpiry(this HttpContext context, DateTimeOffset expiresAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.Items[AccessTokenExpiryItemKey] = expiresAtUtc;
+    }
+
+    public static DateTimeOffset? GetAccessTokenExpiry(this HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Items.TryGetValue(AccessTokenExpiryItemKey, out object? value) && value is DateTimeOffset expiry
+            ? expiry
+            : null;
     }
 
     public static bool IsApiRequest(this HttpContext context)

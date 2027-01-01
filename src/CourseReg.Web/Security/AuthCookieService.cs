@@ -10,36 +10,45 @@ public static class AuthCookieService
         ArgumentNullException.ThrowIfNull(response);
         ArgumentNullException.ThrowIfNull(tokens);
 
-        // Không gán Domain để cookie giữ chế độ host-only; luôn bật HttpOnly, Secure và SameSite=Strict.
+        bool secure = RequiresSecureCookies(response.HttpContext);
+
+        // Không gán Domain để cookie giữ chế độ host-only; luôn bật HttpOnly và SameSite=Strict.
         response.Cookies.Append(
             IdentityConstants.AccessCookieName,
             tokens.AccessToken,
-            BuildCookieOptions(IdentityConstants.AccessCookiePath, tokens.AccessTokenExpiresAtUtc));
+            BuildCookieOptions(IdentityConstants.AccessCookiePath, tokens.AccessTokenExpiresAtUtc, secure));
 
         // Cookie refresh chỉ gửi tới đúng đường dẫn handler /auth/refresh.
         response.Cookies.Append(
             IdentityConstants.RefreshCookieName,
             tokens.RefreshToken,
-            BuildCookieOptions(IdentityConstants.RefreshCookiePath, tokens.RefreshAbsoluteExpiresAtUtc));
+            BuildCookieOptions(IdentityConstants.RefreshCookiePath, tokens.RefreshAbsoluteExpiresAtUtc, secure));
     }
 
     public static void ClearAuthCookies(HttpResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
 
+        bool secure = RequiresSecureCookies(response.HttpContext);
+
         response.Cookies.Delete(
             IdentityConstants.AccessCookieName,
-            BuildCookieOptions(IdentityConstants.AccessCookiePath, expiresUtc: null));
+            BuildCookieOptions(IdentityConstants.AccessCookiePath, expiresUtc: null, secure));
 
         response.Cookies.Delete(
             IdentityConstants.RefreshCookieName,
-            BuildCookieOptions(IdentityConstants.RefreshCookiePath, expiresUtc: null));
+            BuildCookieOptions(IdentityConstants.RefreshCookiePath, expiresUtc: null, secure));
     }
 
-    private static CookieOptions BuildCookieOptions(string path, DateTimeOffset? expiresUtc) => new()
+    // Cookie luôn Secure; ngoại lệ duy nhất là Development chạy HTTP thuần (Docker Compose dev/demo).
+    private static bool RequiresSecureCookies(HttpContext context) =>
+        context.Request.IsHttps
+        || !context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment();
+
+    private static CookieOptions BuildCookieOptions(string path, DateTimeOffset? expiresUtc, bool secure) => new()
     {
         HttpOnly = true,
-        Secure = true,
+        Secure = secure,
         SameSite = SameSiteMode.Strict,
         Path = path,
         IsEssential = true,

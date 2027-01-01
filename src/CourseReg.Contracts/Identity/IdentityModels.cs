@@ -20,6 +20,9 @@ public sealed record AuthTokenPairResult(
     Guid SessionId,
     AuthenticatedUserView User);
 
+// Phiên và chủ sở hữu tương ứng với một refresh token.
+public sealed record RefreshSessionInfo(Guid SessionId, Guid UserId);
+
 // Dữ liệu đầu vào tối thiểu của thao tác đăng nhập REST API / Razor.
 public sealed record LoginRequest(string LoginId, string Password);
 

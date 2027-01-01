@@ -22,18 +22,22 @@ public sealed record AuthTokenResponse(
 public sealed class AuthController : ControllerBase
 {
     private readonly IIdentityAuthService _authService;
+    private readonly LoginAccountRateLimiter _accountRateLimiter;
 
-    public AuthController(IIdentityAuthService authService)
+    public AuthController(IIdentityAuthService authService, LoginAccountRateLimiter accountRateLimiter)
     {
         _authService = authService;
+        _accountRateLimiter = accountRateLimiter;
     }
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [LoginRateLimited]
     [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, ApiProblemDetailsWriter.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ApiProblemDetailsWriter.ContentType)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, ApiProblemDetailsWriter.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, ApiProblemDetailsWriter.ContentType)]
     public async Task<IActionResult> LoginAsync(
         [FromBody] LoginRequest? request,
         CancellationToken cancellationToken)
@@ -52,12 +56,25 @@ public sealed class AuthController : ControllerBase
                 AuthErrorMessages.InvalidInput);
         }
 
+        if (!await _accountRateLimiter.TryAcquireAsync(HttpContext, request.LoginId, cancellationToken))
+        {
+            return new EmptyResult();
+        }
+
         string correlationId = HttpContext.GetCorrelationId();
         OperationResult<AuthTokenPairResult> result = await _authService.AuthenticateAsync(
             request.LoginId,
             request.Password,
             correlationId,
             cancellationToken);
+
+        if (result.Error?.Code == IdentityErrorCodes.AuthenticationBusy)
+        {
+            return ProblemResult(
+                StatusCodes.Status503ServiceUnavailable,
+                "Service Unavailable",
+                AuthErrorMessages.AuthenticationBusy);
+        }
 
         if (!result.IsSuccess || result.Value is null)
         {

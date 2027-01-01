@@ -45,6 +45,7 @@ internal sealed class IdentityAuthService : IIdentityAuthService
 
     private readonly IdentityDbContext _dbContext;
     private readonly IPasswordHasher<UserAccount> _passwordHasher;
+    private readonly PasswordHashingGate _hashingGate;
     private readonly JwtTokenService _jwtTokenService;
     private readonly IClock _clock;
     private readonly ILogger<IdentityAuthService> _logger;
@@ -52,12 +53,14 @@ internal sealed class IdentityAuthService : IIdentityAuthService
     public IdentityAuthService(
         IdentityDbContext dbContext,
         IPasswordHasher<UserAccount> passwordHasher,
+        PasswordHashingGate hashingGate,
         JwtTokenService jwtTokenService,
         IClock clock,
         ILogger<IdentityAuthService> logger)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
+        _hashingGate = hashingGate;
         _jwtTokenService = jwtTokenService;
         _clock = clock;
         _logger = logger;
@@ -88,30 +91,70 @@ internal sealed class IdentityAuthService : IIdentityAuthService
 
         string normalizedLogin = UserAccount.NormalizeLoginId(loginId);
 
+        // Mật khẩu có thể vừa đổi hoặc vừa được rehash trong lúc băm; khi đó xác minh lại một lần với hash mới.
+        const int maxAttempts = 2;
+        for (int attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            OperationResult<AuthTokenPairResult>? result =
+                await TryAuthenticateAsync(normalizedLogin, password, correlationId, cancellationToken);
+            if (result is not null)
+            {
+                return result;
+            }
+        }
+
+        return GenericInvalidCredentials(correlationId);
+    }
+
+    // Trả về null khi password hash đã thay đổi so với hash vừa xác minh.
+    private async Task<OperationResult<AuthTokenPairResult>?> TryAuthenticateAsync(
+        string normalizedLogin,
+        string password,
+        string correlationId,
+        CancellationToken cancellationToken)
+    {
         UserAccount? accountSnapshot = await _dbContext.UserAccounts
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.NormalizedLoginId == normalizedLogin, cancellationToken);
 
-        if (accountSnapshot is null)
+        string? upgradedPasswordHash = null;
+
+        if (!await _hashingGate.TryEnterAsync(cancellationToken))
         {
-            // Thực hiện kiểm tra Argon2id giả để giữ độ trễ tương đồng, tránh dò tìm sự tồn tại tài khoản.
-            string dummyHash = GetOrCreateDummyPasswordHash();
-            _ = _passwordHasher.VerifyHashedPassword(DummyUserForTiming, dummyHash, password);
-            return GenericInvalidCredentials(correlationId);
+            return OperationResult.Failure<AuthTokenPairResult>(
+                IdentityErrorCodes.AuthenticationBusy,
+                IdentityMessageKeys.AuthenticationBusy,
+                correlationId);
         }
 
-        PasswordVerificationResult verification =
-            _passwordHasher.VerifyHashedPassword(accountSnapshot, accountSnapshot.PasswordHash, password);
-
-        if (verification == PasswordVerificationResult.Failed || accountSnapshot.IsLocked)
+        try
         {
-            return GenericInvalidCredentials(correlationId);
-        }
+            if (accountSnapshot is null)
+            {
+                // Thực hiện kiểm tra Argon2id giả để giữ độ trễ tương đồng, tránh dò tìm sự tồn tại tài khoản.
+                string dummyHash = GetOrCreateDummyPasswordHash();
+                _ = _passwordHasher.VerifyHashedPassword(DummyUserForTiming, dummyHash, password);
+                return GenericInvalidCredentials(correlationId);
+            }
 
-        // Nếu cần rehash theo tham số mới, tính hash trước khi mở transaction để không giữ row lock lâu.
-        string? upgradedPasswordHash = verification == PasswordVerificationResult.SuccessRehashNeeded
-            ? _passwordHasher.HashPassword(accountSnapshot, password)
-            : null;
+            PasswordVerificationResult verification =
+                _passwordHasher.VerifyHashedPassword(accountSnapshot, accountSnapshot.PasswordHash, password);
+
+            if (verification == PasswordVerificationResult.Failed || accountSnapshot.IsLocked)
+            {
+                return GenericInvalidCredentials(correlationId);
+            }
+
+            // Nếu cần rehash theo tham số mới, tính hash trước khi mở transaction để không giữ row lock lâu.
+            if (verification == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                upgradedPasswordHash = _passwordHasher.HashPassword(accountSnapshot, password);
+            }
+        }
+        finally
+        {
+            _hashingGate.Release();
+        }
 
         DateTimeOffset nowUtc = _clock.UtcNow;
         (string rawRefreshToken, string refreshTokenDigest) = RefreshTokenCrypto.GeneratePair();
@@ -136,6 +179,12 @@ internal sealed class IdentityAuthService : IIdentityAuthService
         {
             await transaction.RollbackAsync(cancellationToken);
             return GenericInvalidCredentials(correlationId);
+        }
+
+        if (!string.Equals(user.PasswordHash, accountSnapshot.PasswordHash, StringComparison.Ordinal))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return null;
         }
 
         AuthenticatedUserView? userView = await BuildUserViewAsync(user, cancellationToken);
@@ -196,14 +245,7 @@ internal sealed class IdentityAuthService : IIdentityAuthService
         }
 
         string tokenDigest = RefreshTokenCrypto.ComputeSha256Hex(refreshToken.Trim());
-
-        TokenLookup? lookup = await (
-                from token in _dbContext.RefreshTokens.AsNoTracking()
-                join authSession in _dbContext.AuthSessions.AsNoTracking()
-                    on token.SessionId equals authSession.Id
-                where token.TokenDigest == tokenDigest
-                select new TokenLookup(token.SessionId, authSession.UserId))
-            .SingleOrDefaultAsync(cancellationToken);
+        RefreshSessionInfo? lookup = await FindSessionByDigestAsync(tokenDigest, cancellationToken);
 
         if (lookup is null)
         {
@@ -304,6 +346,15 @@ internal sealed class IdentityAuthService : IIdentityAuthService
             session.Id,
             userView));
     }
+
+    public async Task<RefreshSessionInfo?> FindRefreshSessionAsync(
+        string refreshToken,
+        CancellationToken cancellationToken = default) =>
+        string.IsNullOrWhiteSpace(refreshToken)
+            ? null
+            : await FindSessionByDigestAsync(
+                RefreshTokenCrypto.ComputeSha256Hex(refreshToken.Trim()),
+                cancellationToken);
 
     public async Task<OperationResult> LogoutAsync(
         Guid sessionId,
@@ -422,6 +473,14 @@ internal sealed class IdentityAuthService : IIdentityAuthService
         return OperationResult.Success(revokedCount);
     }
 
+    private Task<RefreshSessionInfo?> FindSessionByDigestAsync(string tokenDigest, CancellationToken cancellationToken) =>
+        (from token in _dbContext.RefreshTokens.AsNoTracking()
+         join authSession in _dbContext.AuthSessions.AsNoTracking()
+             on token.SessionId equals authSession.Id
+         where token.TokenDigest == tokenDigest
+         select new RefreshSessionInfo(token.SessionId, authSession.UserId))
+        .SingleOrDefaultAsync(cancellationToken);
+
     private async Task<Guid?> LockUserRowAsync(Guid userId, CancellationToken cancellationToken)
     {
         List<Guid> ids = await _dbContext.Database
@@ -442,8 +501,9 @@ internal sealed class IdentityAuthService : IIdentityAuthService
 
     private async Task<Guid?> LockRefreshTokenRowByDigestAsync(string tokenDigest, CancellationToken cancellationToken)
     {
+        // Ép kiểu tham số về character(64); nếu để text, PostgreSQL ép kiểu cột và bỏ qua unique index.
         List<Guid> ids = await _dbContext.Database
-            .SqlQuery<Guid>($"SELECT refresh_token_id AS \"Value\" FROM refresh_token WHERE token_digest = {tokenDigest} FOR UPDATE")
+            .SqlQuery<Guid>($"SELECT refresh_token_id AS \"Value\" FROM refresh_token WHERE token_digest = CAST({tokenDigest} AS character(64)) FOR UPDATE")
             .ToListAsync(cancellationToken);
 
         return ids.Count > 0 ? ids[0] : null;
@@ -506,6 +566,4 @@ internal sealed class IdentityAuthService : IIdentityAuthService
             IdentityErrorCodes.InvalidRefreshToken,
             IdentityMessageKeys.InvalidRefreshToken,
             correlationId);
-
-    private sealed record TokenLookup(Guid SessionId, Guid UserId);
 }

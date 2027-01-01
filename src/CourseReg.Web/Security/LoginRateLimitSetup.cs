@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Net;
-using System.Text.Json;
 using System.Threading.RateLimiting;
 using CourseReg.Web.Presentation;
+using Microsoft.Extensions.Options;
 
 namespace CourseReg.Web.Security;
 
@@ -18,106 +18,45 @@ public sealed class LoginRateLimitOptions
     public int WindowSeconds { get; set; } = 60;
 }
 
-// Đọc trước loginId (giới hạn kích thước an toàn, không ghi log mật khẩu/payload) để phân vùng rate limit mà không dùng sync-over-async.
-public sealed class LoginRateLimitKeyMiddleware
+// Đánh dấu endpoint đăng nhập; limiter dựa vào endpoint đã định tuyến nên biến thể URL (dấu / cuối, hoa/thường) không né được.
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class LoginRateLimitedAttribute : Attribute;
+
+// Giới hạn theo (IP, loginId), gọi sau model binding để luôn dùng đúng loginId mà thao tác đăng nhập xử lý.
+public sealed class LoginAccountRateLimiter : IDisposable
 {
-    public const string LoginIdItemKey = "CourseReg.LoginRateLimitId";
-    private const int MaxJsonBodyBytes = 8192;
+    private readonly PartitionedRateLimiter<string> _limiter;
 
-    private readonly RequestDelegate _next;
-
-    public LoginRateLimitKeyMiddleware(RequestDelegate next)
+    public LoginAccountRateLimiter(IOptions<LoginRateLimitOptions> options)
     {
-        _next = next;
+        ArgumentNullException.ThrowIfNull(options);
+        LoginRateLimitOptions value = options.Value;
+        _limiter = PartitionedRateLimiter.Create<string, string>(key =>
+            RateLimitPartition.GetFixedWindowLimiter(key, _ => LoginRateLimitSetup.CreateWindow(value.AccountPermitLimit, value)));
     }
 
-    public async Task InvokeAsync(HttpContext context)
+    // Trả về false và ghi sẵn phản hồi 429 khi vượt giới hạn.
+    public async Task<bool> TryAcquireAsync(HttpContext context, string loginId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentException.ThrowIfNullOrWhiteSpace(loginId);
 
-        if (LoginRateLimitSetup.IsLoginPostRequest(context))
+        string key = $"{LoginRateLimitSetup.GetClientIpKey(context)}|{loginId.Trim().ToUpperInvariant()}";
+        using RateLimitLease lease = _limiter.AttemptAcquire(key);
+        if (lease.IsAcquired)
         {
-            string? loginId = await TryExtractNormalizedLoginIdAsync(context);
-            if (!string.IsNullOrWhiteSpace(loginId))
-            {
-                context.Items[LoginIdItemKey] = loginId;
-            }
+            return true;
         }
 
-        await _next(context);
+        await LoginRateLimitSetup.WriteRejectionAsync(context, lease, cancellationToken);
+        return false;
     }
 
-    private static async Task<string?> TryExtractNormalizedLoginIdAsync(HttpContext context)
-    {
-        try
-        {
-            if (context.Request.HasFormContentType)
-            {
-                IFormCollection form = await context.Request.ReadFormAsync(context.RequestAborted);
-                string? rawFormLoginId = form["Input.LoginId"].FirstOrDefault()
-                    ?? form["LoginId"].FirstOrDefault();
-                return NormalizeLoginId(rawFormLoginId);
-            }
-
-            if (context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true
-                && context.Request.ContentLength is > 0 and <= MaxJsonBodyBytes)
-            {
-                context.Request.EnableBuffering();
-                try
-                {
-                    using JsonDocument document = await JsonDocument.ParseAsync(
-                        context.Request.Body,
-                        cancellationToken: context.RequestAborted);
-
-                    if (document.RootElement.ValueKind == JsonValueKind.Object)
-                    {
-                        foreach (JsonProperty property in document.RootElement.EnumerateObject())
-                        {
-                            if (string.Equals(property.Name, "loginId", StringComparison.OrdinalIgnoreCase)
-                                && property.Value.ValueKind == JsonValueKind.String)
-                            {
-                                return NormalizeLoginId(property.Value.GetString());
-                            }
-                        }
-                    }
-                }
-                finally
-                {
-                    context.Request.Body.Position = 0;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidDataException or FormatException)
-        {
-            // Bỏ qua lỗi cú pháp để endpoint xử lý và trả về 400 chuẩn hóa.
-            if (context.Request.Body.CanSeek)
-            {
-                context.Request.Body.Position = 0;
-            }
-        }
-
-        return null;
-    }
-
-    private static string? NormalizeLoginId(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        string trimmed = raw.Trim();
-        return trimmed.Length > 64
-            ? trimmed[..64].ToUpperInvariant()
-            : trimmed.ToUpperInvariant();
-    }
+    public void Dispose() => _limiter.Dispose();
 }
 
 public static class LoginRateLimitSetup
 {
-    private const string ApiLoginPath = "/api/auth/login";
-    private const string RazorLoginPath = "/dang-nhap";
-
     public static IServiceCollection AddLoginRateLimiting(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -134,111 +73,83 @@ public static class LoginRateLimitSetup
                 "RateLimiting:Login permit limits and window seconds must be positive integers.");
         }
 
-        TimeSpan window = TimeSpan.FromSeconds(options.WindowSeconds);
+        services.AddSingleton(Options.Create(options));
+        services.AddSingleton<LoginAccountRateLimiter>();
 
         services.AddRateLimiter(limiterOptions =>
         {
             limiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-            PartitionedRateLimiter<HttpContext> ipLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-            {
-                if (!IsLoginPostRequest(context))
-                {
-                    return RateLimitPartition.GetNoLimiter("none");
-                }
-
-                string ipKey = GetClientIpKey(context);
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    ipKey,
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = options.IpPermitLimit,
-                        Window = window,
-                        QueueLimit = 0,
-                        AutoReplenishment = true
-                    });
-            });
-
-            PartitionedRateLimiter<HttpContext> accountLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-            {
-                if (!IsLoginPostRequest(context))
-                {
-                    return RateLimitPartition.GetNoLimiter("none");
-                }
-
-                if (!context.Items.TryGetValue(LoginRateLimitKeyMiddleware.LoginIdItemKey, out object? value)
-                    || value is not string loginId
-                    || string.IsNullOrWhiteSpace(loginId))
-                {
-                    return RateLimitPartition.GetNoLimiter("no-login-id");
-                }
-
-                string compositeKey = $"{GetClientIpKey(context)}|{loginId}";
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    compositeKey,
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = options.AccountPermitLimit,
-                        Window = window,
-                        QueueLimit = 0,
-                        AutoReplenishment = true
-                    });
-            });
-
-            limiterOptions.GlobalLimiter = PartitionedRateLimiter.CreateChained(ipLimiter, accountLimiter);
+            limiterOptions.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                IsLoginPostRequest(context)
+                    ? RateLimitPartition.GetFixedWindowLimiter(
+                        GetClientIpKey(context),
+                        _ => CreateWindow(options.IpPermitLimit, options))
+                    : RateLimitPartition.GetNoLimiter("none"));
 
             limiterOptions.OnRejected = async (rejectedContext, cancellationToken) =>
-            {
-                HttpContext httpContext = rejectedContext.HttpContext;
-                if (rejectedContext.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
-                {
-                    int seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
-                    httpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-                }
-
-                if (httpContext.IsApiRequest())
-                {
-                    await ApiProblemDetailsWriter.WriteAsync(
-                        httpContext,
-                        StatusCodes.Status429TooManyRequests,
-                        "Too Many Requests",
-                        AuthErrorMessages.TooManyRequests,
-                        cancellationToken);
-                    return;
-                }
-
-                string correlationId = WebUtility.HtmlEncode(httpContext.GetCorrelationId());
-                string message = WebUtility.HtmlEncode(AuthErrorMessages.TooManyRequests);
-
-                httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-                httpContext.Response.ContentType = "text/html; charset=utf-8";
-                await httpContext.Response.WriteAsync(
-                    $"""
-                    <!DOCTYPE html>
-                    <html lang="vi">
-                    <head><meta charset="utf-8" /><title>Quá nhiều yêu cầu — CourseReg</title></head>
-                    <body>
-                      <main>
-                        <h1>Quá nhiều yêu cầu</h1>
-                        <p>{message}</p>
-                        <p>Mã hỗ trợ: <code>{correlationId}</code></p>
-                        <p><a href="/dang-nhap">Quay lại trang đăng nhập</a></p>
-                      </main>
-                    </body>
-                    </html>
-                    """,
-                    cancellationToken);
-            };
+                await WriteRejectionAsync(rejectedContext.HttpContext, rejectedContext.Lease, cancellationToken);
         });
 
         return services;
     }
 
-    public static bool IsLoginPostRequest(HttpContext context) =>
-        HttpMethods.IsPost(context.Request.Method)
-        && (context.Request.Path.Equals(ApiLoginPath, StringComparison.OrdinalIgnoreCase)
-            || context.Request.Path.Equals(RazorLoginPath, StringComparison.OrdinalIgnoreCase));
+    internal static FixedWindowRateLimiterOptions CreateWindow(int permitLimit, LoginRateLimitOptions options) => new()
+    {
+        PermitLimit = permitLimit,
+        Window = TimeSpan.FromSeconds(options.WindowSeconds),
+        QueueLimit = 0,
+        AutoReplenishment = true
+    };
 
-    private static string GetClientIpKey(HttpContext context) =>
+    internal static string GetClientIpKey(HttpContext context) =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    internal static async Task WriteRejectionAsync(
+        HttpContext httpContext,
+        RateLimitLease lease,
+        CancellationToken cancellationToken)
+    {
+        if (lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
+        {
+            int seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+            httpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (httpContext.IsApiRequest())
+        {
+            await ApiProblemDetailsWriter.WriteAsync(
+                httpContext,
+                StatusCodes.Status429TooManyRequests,
+                "Too Many Requests",
+                AuthErrorMessages.TooManyRequests,
+                cancellationToken);
+            return;
+        }
+
+        string correlationId = WebUtility.HtmlEncode(httpContext.GetCorrelationId());
+        string message = WebUtility.HtmlEncode(AuthErrorMessages.TooManyRequests);
+
+        httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        httpContext.Response.ContentType = "text/html; charset=utf-8";
+        await httpContext.Response.WriteAsync(
+            $"""
+            <!DOCTYPE html>
+            <html lang="vi">
+            <head><meta charset="utf-8" /><title>Quá nhiều yêu cầu — CourseReg</title></head>
+            <body>
+              <main>
+                <h1>Quá nhiều yêu cầu</h1>
+                <p>{message}</p>
+                <p>Mã hỗ trợ: <code>{correlationId}</code></p>
+                <p><a href="/dang-nhap">Quay lại trang đăng nhập</a></p>
+              </main>
+            </body>
+            </html>
+            """,
+            cancellationToken);
+    }
+
+    private static bool IsLoginPostRequest(HttpContext context) =>
+        HttpMethods.IsPost(context.Request.Method)
+        && context.GetEndpoint()?.Metadata.GetMetadata<LoginRateLimitedAttribute>() is not null;
 }

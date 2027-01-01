@@ -3,7 +3,12 @@
 
   const LOCK_NAME = "coursereg-auth-refresh";
   const CHANNEL_NAME = "coursereg-auth";
+  const REFRESH_LEAD_SECONDS = 60;
+  const RETRY_SECONDS = 30;
+  const TIMER_TOLERANCE_MS = 1000;
   let inFlightRefresh = null;
+  let refreshTimer = 0;
+  let refreshDueAt = null;
 
   const channel = typeof BroadcastChannel === "function"
     ? new BroadcastChannel(CHANNEL_NAME)
@@ -33,28 +38,31 @@
 
     if (response.ok) {
       const payload = await response.json().catch(() => null);
+      const expiresInSeconds = payload ? payload.expiresInSeconds : null;
+      scheduleRefresh(expiresInSeconds);
       if (channel) {
-        channel.postMessage({ type: "refreshed", expiresAtUtc: payload ? payload.expiresAtUtc : null });
+        channel.postMessage({ type: "refreshed", expiresInSeconds });
       }
-      return true;
+      return "refreshed";
     }
 
     if (response.status === 401) {
+      stopSchedule();
       if (channel) {
         channel.postMessage({ type: "session-expired" });
       }
-      return false;
+      return "expired";
     }
 
-    return false;
+    return "failed";
   }
 
-  function refreshSessionSingleFlight() {
+  function refreshOnce() {
     if (inFlightRefresh) {
       return inFlightRefresh;
     }
 
-    const run = () => executeRefreshRequest();
+    const run = () => executeRefreshRequest().catch(() => "failed");
     const promise = navigator.locks && typeof navigator.locks.request === "function"
       ? navigator.locks.request(LOCK_NAME, { mode: "exclusive" }, run)
       : run();
@@ -64,6 +72,66 @@
     });
 
     return inFlightRefresh;
+  }
+
+  // Làm mới trước khi access JWT hết hạn. Tab ẩn chờ đến khi được mở lại để phiên bỏ quên vẫn hết hạn idle.
+  function scheduleRefresh(expiresInSeconds) {
+    if (!Number.isFinite(expiresInSeconds)) {
+      return;
+    }
+
+    // Token hạn rất ngắn thì làm mới ở nửa vòng đời để không gọi liên tục.
+    setRefreshDue(Math.max(expiresInSeconds - REFRESH_LEAD_SECONDS, expiresInSeconds / 2, 0));
+  }
+
+  function setRefreshDue(delaySeconds) {
+    stopSchedule();
+    refreshDueAt = Date.now() + delaySeconds * 1000;
+    refreshTimer = window.setTimeout(refreshIfDue, delaySeconds * 1000);
+  }
+
+  function stopSchedule() {
+    window.clearTimeout(refreshTimer);
+    refreshDueAt = null;
+  }
+
+  async function refreshIfDue() {
+    if (refreshDueAt === null || Date.now() + TIMER_TOLERANCE_MS < refreshDueAt || document.visibilityState !== "visible") {
+      return;
+    }
+
+    if (await refreshOnce() === "failed") {
+      setRefreshDue(RETRY_SECONDS);
+    }
+  }
+
+  document.addEventListener("visibilitychange", refreshIfDue);
+
+  if (channel) {
+    channel.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "refreshed") {
+        scheduleRefresh(event.data.expiresInSeconds);
+      } else if (event.data && event.data.type === "session-expired") {
+        stopSchedule();
+      }
+    });
+  }
+
+  const expiryMeta = document.querySelector('meta[name="access-expires-in"]');
+  if (expiryMeta) {
+    scheduleRefresh(Number.parseInt(expiryMeta.content, 10));
+  }
+
+  // Trang trung gian /auth/refresh: khôi phục phiên rồi quay lại trang cũ; lỗi tạm thời thì giữ nút Tiếp tục.
+  const resume = document.querySelector("[data-session-resume]");
+  if (resume) {
+    refreshOnce().then((outcome) => {
+      if (outcome === "refreshed") {
+        window.location.replace(resume.dataset.returnUrl);
+      } else if (outcome === "expired") {
+        window.location.replace(resume.dataset.loginUrl);
+      }
+    });
   }
 
   // Ngăn gửi trùng biểu mẫu khi người dùng nhấn nhiều lần.
@@ -91,6 +159,6 @@
   });
 
   window.CourseRegAuth = Object.freeze({
-    refreshSession: refreshSessionSingleFlight
+    refreshSession: async () => await refreshOnce() === "refreshed"
   });
 })();

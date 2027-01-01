@@ -9,13 +9,16 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace CourseReg.Web.Pages.Identity;
 
 // Xử lý đăng nhập Razor Pages bằng cookie bảo mật HttpOnly/Secure/SameSite=Strict và antiforgery mặc định theo ADR-05.
+[LoginRateLimited]
 public sealed class LoginModel : PageModel
 {
     private readonly IIdentityAuthService _authService;
+    private readonly LoginAccountRateLimiter _accountRateLimiter;
 
-    public LoginModel(IIdentityAuthService authService)
+    public LoginModel(IIdentityAuthService authService, LoginAccountRateLimiter accountRateLimiter)
     {
         _authService = authService;
+        _accountRateLimiter = accountRateLimiter;
     }
 
     [BindProperty]
@@ -52,12 +55,24 @@ public sealed class LoginModel : PageModel
             return Page();
         }
 
+        if (!await _accountRateLimiter.TryAcquireAsync(HttpContext, Input.LoginId, cancellationToken))
+        {
+            return new EmptyResult();
+        }
+
         string correlationId = HttpContext.GetCorrelationId();
         OperationResult<AuthTokenPairResult> result = await _authService.AuthenticateAsync(
             Input.LoginId,
             Input.Password,
             correlationId,
             cancellationToken);
+
+        if (result.Error?.Code == IdentityErrorCodes.AuthenticationBusy)
+        {
+            ModelState.AddModelError(string.Empty, AuthErrorMessages.AuthenticationBusy);
+            Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return Page();
+        }
 
         if (!result.IsSuccess || result.Value is null)
         {

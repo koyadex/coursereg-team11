@@ -23,6 +23,9 @@ public static class AuthErrorMessages
     public const string TooManyRequests =
         "Bạn đã gửi quá nhiều yêu cầu đăng nhập. Vui lòng chờ một lát rồi thử lại.";
 
+    public const string AuthenticationBusy =
+        "Hệ thống đang xử lý nhiều lượt đăng nhập. Vui lòng thử lại sau ít giây.";
+
     public const string InvalidCsrf =
         "Yêu cầu không hợp lệ hoặc biểu mẫu đã hết hạn. Vui lòng tải lại trang và thử lại.";
 
@@ -35,6 +38,7 @@ public static class AuthErrorMessages
         IdentityErrorCodes.InvalidRefreshToken => InvalidRefreshToken,
         IdentityErrorCodes.SessionInvalid => SessionInvalid,
         IdentityErrorCodes.AccountLocked => SessionInvalid,
+        IdentityErrorCodes.AuthenticationBusy => AuthenticationBusy,
         IdentityErrorCodes.InvalidInput => InvalidInput,
         _ => InvalidCredentials
     };

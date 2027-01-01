@@ -1,9 +1,11 @@
 using CourseReg.Contracts.Common;
 using CourseReg.Modules.Identity.Infrastructure;
+using CourseReg.Web.Pages.Identity;
 using CourseReg.Web.Presentation;
 using CourseReg.Web.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -20,7 +22,10 @@ builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    // Compose dev/demo chạy HTTP; mọi môi trường khác bắt buộc HTTPS.
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
 
@@ -69,7 +74,8 @@ if (allowedOrigins.Length > 0)
 
 builder.Services.AddControllers();
 builder.Services.AddCourseRegSwagger();
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(options =>
+    options.Conventions.AddPageRoute("/Identity/Logout", LogoutModel.RefreshScopedRoute));
 
 // Endpoint liveness/readiness chỉ trả trạng thái tổng quát, không lộ PII hay thông tin nội bộ.
 builder.Services.AddHealthChecks()
@@ -78,29 +84,39 @@ builder.Services.AddHealthChecks()
 
 WebApplication app = builder.Build();
 
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await app.Services.MigrateIdentityDatabaseAsync();
+}
+
+// Đặt đầu pipeline để IP client và scheme HTTPS đúng cho rate limit, cookie và HTTPS redirect khi chạy sau reverse proxy.
+if (ForwardedHeadersSetup.Create(app.Configuration) is ForwardedHeadersOptions forwardedHeaders)
+{
+    app.UseForwardedHeaders(forwardedHeaders);
+}
+
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler(exceptionApp =>
+    // Re-execute /Error tại chỗ với mã 500; scope mới để không dùng lại kết quả xác thực đã lỗi.
+    app.UseExceptionHandler(new ExceptionHandlerOptions
     {
-        exceptionApp.Run(async context =>
-        {
-            if (context.IsApiRequest())
-            {
-                await ApiProblemDetailsWriter.WriteAsync(
-                    context,
-                    StatusCodes.Status500InternalServerError,
-                    "Internal Server Error",
-                    AuthErrorMessages.UnexpectedError,
-                    context.RequestAborted);
-                return;
-            }
-
-            context.Response.Redirect("/Error");
-        });
+        ExceptionHandlingPath = "/Error",
+        CreateScopeForErrors = true
     });
+
+    // Lỗi của /api/** được xử lý ở nhánh trong và trả ProblemDetails.
+    app.UseWhen(context => context.IsApiRequest(), apiApp =>
+        apiApp.UseExceptionHandler(exceptionApp =>
+            exceptionApp.Run(context => ApiProblemDetailsWriter.WriteAsync(
+                context,
+                StatusCodes.Status500InternalServerError,
+                "Internal Server Error",
+                AuthErrorMessages.UnexpectedError,
+                context.RequestAborted))));
+
     app.UseHsts();
 }
 
@@ -115,7 +131,7 @@ if (allowedOrigins.Length > 0)
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<CookieAntiforgeryMiddleware>();
-app.UseMiddleware<LoginRateLimitKeyMiddleware>();
+app.UseMiddleware<RefreshSessionMiddleware>();
 app.UseRateLimiter();
 
 if (SwaggerSetup.IsSwaggerEnabled(app.Environment, app.Configuration))

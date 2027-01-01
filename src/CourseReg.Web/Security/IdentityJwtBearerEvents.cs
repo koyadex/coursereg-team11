@@ -3,6 +3,7 @@ using CourseReg.Contracts.Common;
 using CourseReg.Contracts.Identity;
 using CourseReg.Web.Presentation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 
 namespace CourseReg.Web.Security;
 
@@ -14,6 +15,13 @@ public sealed class IdentityJwtBearerEvents : JwtBearerEvents
     public override Task MessageReceived(MessageReceivedContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        // Trang /Error được re-execute sau lỗi (có thể do DB ngừng hoạt động) nên không xác thực lại để tránh lỗi lặp.
+        if (context.HttpContext.Features.Get<IExceptionHandlerFeature>() is not null)
+        {
+            context.NoResult();
+            return Task.CompletedTask;
+        }
 
         string? authorizationHeader = context.Request.Headers.Authorization.FirstOrDefault();
         if (!string.IsNullOrWhiteSpace(authorizationHeader))
@@ -96,6 +104,7 @@ public sealed class IdentityJwtBearerEvents : JwtBearerEvents
 
         context.Principal = new ClaimsPrincipal(verifiedIdentity);
         context.HttpContext.SetActorContext(actor);
+        context.HttpContext.SetAccessTokenExpiry(new DateTimeOffset(context.SecurityToken.ValidTo, TimeSpan.Zero));
     }
 
     public override async Task Challenge(JwtBearerChallengeContext context)
@@ -115,12 +124,12 @@ public sealed class IdentityJwtBearerEvents : JwtBearerEvents
             return;
         }
 
-        // Với Razor Pages, chuyển hướng về trang đăng nhập (không xóa cr_refresh để client có thể làm mới phiên nếu còn hạn).
+        // Với Razor Pages, chuyển qua /auth/refresh: còn cr_refresh thì khôi phục phiên, không thì trang đó chuyển tiếp về đăng nhập.
         context.HandleResponse();
         string returnUrl = $"{context.Request.Path}{context.Request.QueryString}";
         string redirectUrl = string.IsNullOrWhiteSpace(returnUrl) || returnUrl == "/"
-            ? "/dang-nhap"
-            : $"/dang-nhap?returnUrl={Uri.EscapeDataString(returnUrl)}";
+            ? IdentityConstants.RefreshCookiePath
+            : $"{IdentityConstants.RefreshCookiePath}?returnUrl={Uri.EscapeDataString(returnUrl)}";
 
         context.Response.Redirect(redirectUrl);
     }

@@ -1,7 +1,11 @@
+@using CourseReg.Contracts.Common
+@using CourseReg.Web.Pages.Identity
 @using CourseReg.Web.Security
+@inject IClock Clock
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
   var isAuthenticated = Context.GetActorContext() is not null;
+  var accessExpiry = Context.GetAuthTransport() == AuthTransport.Cookie ? Context.GetAccessTokenExpiry() : null;
   var csrfToken = isAuthenticated ? Antiforgery.GetAndStoreTokens(Context).RequestToken : null;
 }
 <!DOCTYPE html>
@@ -12,6 +16,10 @@
   @if (!string.IsNullOrEmpty(csrfToken))
   {
     <meta name="request-verification-token" content="@csrfToken" />
+  }
+  @if (accessExpiry is not null)
+  {
+    <meta name="access-expires-in" content="@((int)(accessExpiry.Value - Clock.UtcNow).TotalSeconds)" />
   }
   <title>@ViewData["Title"] — CourseReg</title>
   <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -24,13 +32,13 @@
       <nav class="header-auth" aria-label="Xác thực">
         @if (isAuthenticated)
         {
-          <form method="post" asp-page="/Identity/Logout" class="logout-form">
+          <form method="post" action="@LogoutModel.RefreshScopedRoute" asp-antiforgery="true" class="logout-form">
             <button type="submit" class="btn-link">Đăng xuất</button>
           </form>
         }
         else
         {
-          <a class="nav-link" asp-page="/Identity/Login">Đăng nhập</a>
+          <a class="nav-link" asp-page="/Identity/Refresh">Đăng nhập</a>
         }
       </nav>
     </div>

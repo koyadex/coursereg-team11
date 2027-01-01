@@ -53,6 +53,7 @@ public static class IdentityServiceCollectionExtensions
                 npgsql => npgsql.MigrationsHistoryTable(IdentityDbContext.MigrationsHistoryTableName)));
 
         services.AddSingleton<IPasswordHasher<UserAccount>, Argon2idPasswordHasherAdapter<UserAccount>>();
+        services.AddSingleton<PasswordHashingGate>();
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<IAccessTokenValidator>(sp => sp.GetRequiredService<JwtTokenService>());
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, IdentityJwtBearerOptionsSetup>();
@@ -62,5 +63,16 @@ public static class IdentityServiceCollectionExtensions
         services.AddScoped<IStudentAccessReader, StudentAccessReader>();
 
         return services;
+    }
+
+    // Áp dụng migration Identity khi khởi động dev/demo (ADR-07); production dùng bước migration có kiểm soát riêng.
+    public static async Task MigrateIdentityDatabaseAsync(
+        this IServiceProvider services,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync(cancellationToken);
     }
 }

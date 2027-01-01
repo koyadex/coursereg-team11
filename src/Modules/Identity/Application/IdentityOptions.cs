@@ -22,6 +22,11 @@ public sealed class Argon2idOptions
 
     public int HashSizeBytes { get; set; } = MinimumHashSizeBytes;
 
+    // Bộ nhớ đỉnh cho băm mật khẩu xấp xỉ MaxConcurrentHashes * MemorySize; điều chỉnh theo giới hạn RAM của container.
+    public int MaxConcurrentHashes { get; set; } = 4;
+
+    public int MaxQueuedHashes { get; set; } = 100;
+
     public void Validate()
     {
         if (MemorySize < BaselineMemorySizeKiB)
@@ -40,6 +45,12 @@ public sealed class Argon2idOptions
         {
             throw new InvalidOperationException(
                 $"Argon2id DegreeOfParallelism must be at least {BaselineDegreeOfParallelism} per ADR-16.");
+        }
+
+        if (MaxConcurrentHashes < 1 || MaxQueuedHashes < 0)
+        {
+            throw new InvalidOperationException(
+                "Argon2id MaxConcurrentHashes must be positive and MaxQueuedHashes must not be negative.");
         }
 
         if (SaltSizeBytes < MinimumSaltSizeBytes)
