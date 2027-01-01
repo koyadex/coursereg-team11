@@ -19,7 +19,6 @@ public sealed record AuthTokenResponse(
 // REST API xác thực JWT/refresh theo docs/03-design.md §4.3 và ADR-05.
 [ApiController]
 [Route("api/auth")]
-[Produces("application/json", ApiProblemDetailsWriter.ContentType)]
 public sealed class AuthController : ControllerBase
 {
     private readonly IIdentityAuthService _authService;
@@ -31,10 +30,10 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
-    [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, ApiProblemDetailsWriter.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ApiProblemDetailsWriter.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, ApiProblemDetailsWriter.ContentType)]
     public async Task<IActionResult> LoginAsync(
         [FromBody] LoginRequest? request,
         CancellationToken cancellationToken)
@@ -73,9 +72,9 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, ApiProblemDetailsWriter.ContentType)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ApiProblemDetailsWriter.ContentType)]
     public async Task<IActionResult> RefreshAsync(
         [FromBody] RefreshTokenRequest? request,
         CancellationToken cancellationToken)
@@ -110,7 +109,7 @@ public sealed class AuthController : ControllerBase
     [HttpPost("logout")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ApiProblemDetailsWriter.ContentType)]
     public async Task<IActionResult> LogoutAsync(CancellationToken cancellationToken)
     {
         ApplyNoStoreHeaders();
