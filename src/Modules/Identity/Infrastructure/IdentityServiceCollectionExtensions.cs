@@ -1,0 +1,66 @@
+using CourseReg.Contracts.Identity;
+using CourseReg.Modules.Identity.Application;
+using CourseReg.Modules.Identity.Domain;
+using CourseReg.Modules.Identity.Infrastructure.Persistence;
+using CourseReg.Modules.Identity.Infrastructure.Security;
+using CourseReg.Modules.Identity.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+
+namespace CourseReg.Modules.Identity.Infrastructure;
+
+// Đăng ký DbContext, Argon2id hasher, JWT RS256 service và các port công khai của module Identity vào composition root.
+public static class IdentityServiceCollectionExtensions
+{
+    public static IServiceCollection AddIdentityModule(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        string? connectionString = configuration.GetConnectionString("Default");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Connection string 'ConnectionStrings:Default' must be configured for the Identity module.");
+        }
+
+        Argon2idOptions argon2Options = new();
+        configuration.GetSection(Argon2idOptions.SectionName).Bind(argon2Options);
+        argon2Options.Validate();
+
+        JwtOptions jwtOptions = new();
+        configuration.GetSection(JwtOptions.SectionName).Bind(jwtOptions);
+        // Xác thực cấu hình JWT ngay khi khởi động để fail-fast ở môi trường non-Development.
+        JwtTokenService.ValidateConfiguration(jwtOptions, environment);
+
+        services.AddSingleton(Options.Create(argon2Options));
+        services.AddSingleton(Options.Create(jwtOptions));
+        services.TryAddSingleton(environment);
+
+        services.AddDbContext<IdentityDbContext>(options =>
+            options.UseNpgsql(
+                connectionString,
+                npgsql => npgsql.MigrationsHistoryTable(IdentityDbContext.MigrationsHistoryTableName)));
+
+        services.AddSingleton<IPasswordHasher<UserAccount>, Argon2idPasswordHasherAdapter<UserAccount>>();
+        services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<IAccessTokenValidator>(sp => sp.GetRequiredService<JwtTokenService>());
+        services.AddSingleton<IConfigureOptions<JwtBearerOptions>, IdentityJwtBearerOptionsSetup>();
+
+        services.AddScoped<IIdentityAuthService, IdentityAuthService>();
+        services.AddScoped<IActorResolver, IdentityActorResolver>();
+        services.AddScoped<IStudentAccessReader, StudentAccessReader>();
+
+        return services;
+    }
+}
