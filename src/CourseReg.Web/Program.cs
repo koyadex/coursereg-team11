@@ -1,11 +1,15 @@
 using CourseReg.Contracts.Common;
+using CourseReg.Modules.Audit.Infrastructure;
+using CourseReg.Modules.Audit.Infrastructure.Persistence;
 using CourseReg.Modules.Identity.Infrastructure;
 using CourseReg.Web.Pages.Identity;
+using CourseReg.Web.Persistence;
 using CourseReg.Web.Presentation;
 using CourseReg.Web.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -14,8 +18,22 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<ICorrelationContext, HttpCorrelationContext>();
 
-// Đăng ký module Identity (fail-fast nếu thiếu ConnectionStrings:Default hoặc cấu hình JWT không hợp lệ ở non-Dev).
+// Fail-fast sớm nếu thiếu chuỗi kết nối chuẩn để không fallback ngầm về localhost.
+string? defaultConnectionString = builder.Configuration.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(defaultConnectionString))
+{
+    throw new InvalidOperationException(
+        "Connection string 'ConnectionStrings:Default' must be configured.");
+}
+
+// Cầu nối giao dịch dùng chung giữa các module trong cùng HTTP request scope.
+builder.Services.AddScoped(_ => new NpgsqlTransactionScope(defaultConnectionString));
+builder.Services.AddScoped<ITransactionScope>(sp => sp.GetRequiredService<NpgsqlTransactionScope>());
+builder.Services.AddScoped<IDbTransactionAccessor>(sp => sp.GetRequiredService<NpgsqlTransactionScope>());
+
+// Đăng ký module Identity và Audit (fail-fast nếu thiếu cấu hình bắt buộc).
 builder.Services.AddIdentityModule(builder.Configuration, builder.Environment);
+builder.Services.AddAuditModule(defaultConnectionString);
 
 // Antiforgery bảo vệ cookie-authenticated mutations; header X-CSRF-TOKEN phục vụ JS refresh/API cookie.
 builder.Services.AddAntiforgery(options =>
@@ -87,6 +105,10 @@ WebApplication app = builder.Build();
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await app.Services.MigrateIdentityDatabaseAsync();
+
+    // Dùng AsyncServiceScope riêng để áp dụng migration Audit ngay sau Identity khi chạy dev/demo.
+    await using AsyncServiceScope auditScope = app.Services.CreateAsyncScope();
+    await auditScope.ServiceProvider.GetRequiredService<AuditDbContext>().Database.MigrateAsync();
 }
 
 // Đặt đầu pipeline để IP client và scheme HTTPS đúng cho rate limit, cookie và HTTPS redirect khi chạy sau reverse proxy.
