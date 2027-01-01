@@ -1,0 +1,158 @@
+using CourseReg.Contracts.Common;
+using CourseReg.Contracts.Identity;
+using CourseReg.Web.Presentation;
+using CourseReg.Web.Security;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CourseReg.Web.Api;
+
+// Phản hồi JSON cặp token sau khi đăng nhập hoặc xoay vòng refresh token thành công.
+public sealed record AuthTokenResponse(
+    string AccessToken,
+    string RefreshToken,
+    DateTimeOffset ExpiresAtUtc,
+    DateTimeOffset RefreshIdleExpiresAtUtc,
+    DateTimeOffset RefreshAbsoluteExpiresAtUtc,
+    AuthenticatedUserView User);
+
+// REST API xác thực JWT/refresh theo docs/03-design.md §4.3 và ADR-05.
+[ApiController]
+[Route("api/auth")]
+[Produces("application/json", ApiProblemDetailsWriter.ContentType)]
+public sealed class AuthController : ControllerBase
+{
+    private readonly IIdentityAuthService _authService;
+
+    public AuthController(IIdentityAuthService authService)
+    {
+        _authService = authService;
+    }
+
+    [HttpPost("login")]
+    [AllowAnonymous]
+    [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> LoginAsync(
+        [FromBody] LoginRequest? request,
+        CancellationToken cancellationToken)
+    {
+        ApplyNoStoreHeaders();
+
+        if (request is null
+            || string.IsNullOrWhiteSpace(request.LoginId)
+            || request.LoginId.Trim().Length > IdentityConstants.LoginIdMaxLength
+            || string.IsNullOrEmpty(request.Password)
+            || request.Password.Length > IdentityConstants.PasswordMaxLength)
+        {
+            return BadRequest(ApiProblemDetailsWriter.Create(
+                HttpContext,
+                StatusCodes.Status400BadRequest,
+                "Bad Request",
+                AuthErrorMessages.InvalidInput));
+        }
+
+        string correlationId = HttpContext.GetCorrelationId();
+        OperationResult<AuthTokenPairResult> result = await _authService.AuthenticateAsync(
+            request.LoginId,
+            request.Password,
+            correlationId,
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return Unauthorized(ApiProblemDetailsWriter.Create(
+                HttpContext,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                AuthErrorMessages.InvalidCredentials));
+        }
+
+        return Ok(MapTokenResponse(result.Value));
+    }
+
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [ProducesResponseType<AuthTokenResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshAsync(
+        [FromBody] RefreshTokenRequest? request,
+        CancellationToken cancellationToken)
+    {
+        ApplyNoStoreHeaders();
+
+        if (request is null || string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            return BadRequest(ApiProblemDetailsWriter.Create(
+                HttpContext,
+                StatusCodes.Status400BadRequest,
+                "Bad Request",
+                AuthErrorMessages.InvalidInput));
+        }
+
+        string correlationId = HttpContext.GetCorrelationId();
+        OperationResult<AuthTokenPairResult> result = await _authService.RefreshAsync(
+            request.RefreshToken,
+            correlationId,
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return Unauthorized(ApiProblemDetailsWriter.Create(
+                HttpContext,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                AuthErrorMessages.InvalidRefreshToken));
+        }
+
+        return Ok(MapTokenResponse(result.Value));
+    }
+
+    [HttpPost("logout")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> LogoutAsync(CancellationToken cancellationToken)
+    {
+        ApplyNoStoreHeaders();
+
+        ActorContext? actor = HttpContext.GetActorContext();
+        if (actor is null)
+        {
+            return Unauthorized(ApiProblemDetailsWriter.Create(
+                HttpContext,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                AuthErrorMessages.SessionInvalid));
+        }
+
+        string correlationId = HttpContext.GetCorrelationId();
+        await _authService.LogoutAsync(actor.SessionId, correlationId, cancellationToken);
+
+        // Xóa cookie xác thực nếu client đang sử dụng luồng cookie cùng origin.
+        if (Request.Cookies.ContainsKey(IdentityConstants.AccessCookieName)
+            || Request.Cookies.ContainsKey(IdentityConstants.RefreshCookieName))
+        {
+            AuthCookieService.ClearAuthCookies(Response);
+        }
+
+        return NoContent();
+    }
+
+    private void ApplyNoStoreHeaders()
+    {
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+    }
+
+    private static AuthTokenResponse MapTokenResponse(AuthTokenPairResult tokens) => new(
+        tokens.AccessToken,
+        tokens.RefreshToken,
+        tokens.AccessTokenExpiresAtUtc,
+        tokens.RefreshIdleExpiresAtUtc,
+        tokens.RefreshAbsoluteExpiresAtUtc,
+        tokens.User);
+}
