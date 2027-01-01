@@ -47,11 +47,10 @@ public sealed class AuthController : ControllerBase
             || string.IsNullOrEmpty(request.Password)
             || request.Password.Length > IdentityConstants.PasswordMaxLength)
         {
-            return BadRequest(ApiProblemDetailsWriter.Create(
-                HttpContext,
+            return ProblemResult(
                 StatusCodes.Status400BadRequest,
                 "Bad Request",
-                AuthErrorMessages.InvalidInput));
+                AuthErrorMessages.InvalidInput);
         }
 
         string correlationId = HttpContext.GetCorrelationId();
@@ -63,11 +62,10 @@ public sealed class AuthController : ControllerBase
 
         if (!result.IsSuccess || result.Value is null)
         {
-            return Unauthorized(ApiProblemDetailsWriter.Create(
-                HttpContext,
+            return ProblemResult(
                 StatusCodes.Status401Unauthorized,
                 "Unauthorized",
-                AuthErrorMessages.InvalidCredentials));
+                AuthErrorMessages.InvalidCredentials);
         }
 
         return Ok(MapTokenResponse(result.Value));
@@ -86,11 +84,10 @@ public sealed class AuthController : ControllerBase
 
         if (request is null || string.IsNullOrWhiteSpace(request.RefreshToken))
         {
-            return BadRequest(ApiProblemDetailsWriter.Create(
-                HttpContext,
+            return ProblemResult(
                 StatusCodes.Status400BadRequest,
                 "Bad Request",
-                AuthErrorMessages.InvalidInput));
+                AuthErrorMessages.InvalidInput);
         }
 
         string correlationId = HttpContext.GetCorrelationId();
@@ -101,11 +98,10 @@ public sealed class AuthController : ControllerBase
 
         if (!result.IsSuccess || result.Value is null)
         {
-            return Unauthorized(ApiProblemDetailsWriter.Create(
-                HttpContext,
+            return ProblemResult(
                 StatusCodes.Status401Unauthorized,
                 "Unauthorized",
-                AuthErrorMessages.InvalidRefreshToken));
+                AuthErrorMessages.InvalidRefreshToken);
         }
 
         return Ok(MapTokenResponse(result.Value));
@@ -122,11 +118,10 @@ public sealed class AuthController : ControllerBase
         ActorContext? actor = HttpContext.GetActorContext();
         if (actor is null)
         {
-            return Unauthorized(ApiProblemDetailsWriter.Create(
-                HttpContext,
+            return ProblemResult(
                 StatusCodes.Status401Unauthorized,
                 "Unauthorized",
-                AuthErrorMessages.SessionInvalid));
+                AuthErrorMessages.SessionInvalid);
         }
 
         string correlationId = HttpContext.GetCorrelationId();
@@ -140,6 +135,17 @@ public sealed class AuthController : ControllerBase
         }
 
         return NoContent();
+    }
+
+    private ObjectResult ProblemResult(int statusCode, string title, string detail)
+    {
+        ProblemDetails problem = ApiProblemDetailsWriter.Create(HttpContext, statusCode, title, detail);
+        // Ép kiểu media application/problem+json theo chuẩn RFC 9457 thay vì đàm phán sang application/json.
+        return new ObjectResult(problem)
+        {
+            StatusCode = statusCode,
+            ContentTypes = { ApiProblemDetailsWriter.ContentType }
+        };
     }
 
     private void ApplyNoStoreHeaders()
