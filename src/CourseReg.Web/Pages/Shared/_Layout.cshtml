@@ -4,7 +4,9 @@
 @inject IClock Clock
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
-  var isAuthenticated = Context.GetActorContext() is not null;
+  var actor = Context.GetActorContext();
+  var isAuthenticated = actor is not null;
+  var isAdmin = actor?.Role is ActorRole.FacultyAdmin or ActorRole.SystemAdmin;
   var accessExpiry = Context.GetAuthTransport() == AuthTransport.Cookie ? Context.GetAccessTokenExpiry() : null;
   var csrfToken = isAuthenticated ? Antiforgery.GetAndStoreTokens(Context).RequestToken : null;
 }
@@ -29,7 +31,11 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" asp-page="/Index">CourseReg</a>
-      <nav class="header-auth" aria-label="Xác thực">
+      <nav class="header-auth" aria-label="Điều hướng chính">
+        @if (isAdmin)
+        {
+          <a class="nav-link" asp-page="/Admin/Students/Index">Tài khoản Sinh viên</a>
+        }
         @if (isAuthenticated)
         {
           <form method="post" action="@LogoutModel.RefreshScopedRoute" asp-antiforgery="true" class="logout-form">

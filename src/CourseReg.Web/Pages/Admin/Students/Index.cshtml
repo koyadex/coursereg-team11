@@ -1,0 +1,140 @@
+@page "/admin/students"
+@model CourseReg.Web.Pages.Admin.Students.IndexModel
+@using CourseReg.Web.Presentation
+@{
+  ViewData["Title"] = AdminStudentMessages.PageTitle;
+}
+
+<section class="panel" aria-labelledby="admin-students-heading">
+  <div class="page-header">
+    <h1 id="admin-students-heading">@AdminStudentMessages.PageTitle</h1>
+    <p class="page-lead">Tra cứu theo MSSV và khóa hoặc mở khóa tài khoản Sinh viên trong phạm vi quản lý.</p>
+  </div>
+
+  @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+  {
+    <div class="alert alert-success" role="status">@Model.StatusMessage</div>
+  }
+
+  @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+  {
+    <div class="alert alert-error" role="alert">@Model.ErrorMessage</div>
+  }
+
+  @if (!string.IsNullOrWhiteSpace(Model.PageError))
+  {
+    <div class="alert alert-error" role="alert">@Model.PageError</div>
+  }
+
+  <form method="get" action="/admin/students" class="search-bar" role="search" aria-label="Tìm tài khoản Sinh viên">
+    <div class="form-field search-field">
+      <label for="student-query">Tìm theo MSSV</label>
+      <input id="student-query"
+             name="query"
+             type="search"
+             value="@Model.Query"
+             maxlength="64"
+             placeholder="Nhập MSSV..."
+             autocomplete="off" />
+    </div>
+    <div class="search-actions">
+      <button type="submit" class="btn-primary btn-auto">Tìm kiếm</button>
+      @if (Model.HasQuery)
+      {
+        <a href="/admin/students" class="btn-secondary">Xóa bộ lọc</a>
+      }
+    </div>
+  </form>
+
+  @if (Model.Result is not null)
+  {
+    @if (Model.Result.Items.Count == 0)
+    {
+      <div class="empty-state" role="status">
+        <p>@AdminStudentMessages.EmptyResults</p>
+        @if (Model.HasQuery)
+        {
+          <a href="/admin/students" class="btn-secondary">Xóa bộ lọc</a>
+        }
+      </div>
+    }
+    else
+    {
+      <p class="results-summary" role="status">Tìm thấy <strong>@Model.Result.TotalCount</strong> tài khoản.</p>
+
+      <div class="student-cards" aria-label="Danh sách tài khoản Sinh viên">
+        @foreach (var student in Model.Result.Items)
+        {
+          var actionLabel = student.IsLocked ? "Mở khóa tài khoản" : "Khóa tài khoản";
+          var actionClass = student.IsLocked ? "btn-secondary btn-action" : "btn-danger btn-action";
+          var statusClass = student.IsLocked ? "status-badge status-locked" : "status-badge status-active";
+          <article class="student-card">
+            <div class="student-card-header">
+              <div class="student-card-code">@student.StudentCode</div>
+              <span class="@statusClass">@AdminStudentMessages.StatusLabel(student.IsLocked)</span>
+            </div>
+            <div class="student-card-name">@student.FullName</div>
+            <div class="student-card-actions">
+              <a href="@Model.BuildConfirmUrl(student.StudentId, student.IsLocked)" class="@actionClass">@actionLabel</a>
+            </div>
+          </article>
+        }
+      </div>
+
+      <div class="student-table-wrap">
+        <table class="student-table">
+          <caption class="sr-only">Danh sách tài khoản Sinh viên</caption>
+          <thead>
+            <tr>
+              <th scope="col">MSSV</th>
+              <th scope="col">Họ tên</th>
+              <th scope="col">Trạng thái</th>
+              <th scope="col" class="col-action">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var student in Model.Result.Items)
+            {
+              var actionLabel = student.IsLocked ? "Mở khóa tài khoản" : "Khóa tài khoản";
+              var actionClass = student.IsLocked ? "btn-secondary btn-action" : "btn-danger btn-action";
+              var statusClass = student.IsLocked ? "status-badge status-locked" : "status-badge status-active";
+              <tr>
+                <td class="cell-code">@student.StudentCode</td>
+                <td class="cell-name">@student.FullName</td>
+                <td><span class="@statusClass">@AdminStudentMessages.StatusLabel(student.IsLocked)</span></td>
+                <td class="col-action">
+                  <a href="@Model.BuildConfirmUrl(student.StudentId, student.IsLocked)" class="@actionClass">@actionLabel</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (Model.TotalPages > 1)
+      {
+        <nav class="pagination" aria-label="Phân trang danh sách tài khoản Sinh viên">
+          @if (Model.Result.Page > 1)
+          {
+            <a href="@Model.BuildPageUrl(Model.Result.Page - 1)" class="btn-secondary">Trang trước</a>
+          }
+          else
+          {
+            <span class="btn-secondary btn-disabled" aria-disabled="true">Trang trước</span>
+          }
+
+          <span class="pagination-info">Trang @Model.Result.Page / @Model.TotalPages</span>
+
+          @if (Model.Result.Page < Model.TotalPages)
+          {
+            <a href="@Model.BuildPageUrl(Model.Result.Page + 1)" class="btn-secondary">Trang sau</a>
+          }
+          else
+          {
+            <span class="btn-secondary btn-disabled" aria-disabled="true">Trang sau</span>
+          }
+        </nav>
+      }
+    }
+  }
+</section>
