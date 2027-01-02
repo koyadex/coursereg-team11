@@ -64,7 +64,7 @@ public sealed class AdminStudentsController : ControllerBase
 
         if (!result.IsSuccess || result.Value is null)
         {
-            return MapFailure(result.Error?.Code, AdminStudentMessages.InvalidPagination);
+            return MapFailure(result.Error?.Code, AdminStudentMessages.InvalidQuery);
         }
 
         return Ok(result.Value);

@@ -6,6 +6,7 @@ using CourseReg.Modules.Identity.Domain;
 using CourseReg.Modules.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ModuleIdentityConstants = CourseReg.Contracts.Identity.IdentityConstants;
 
 namespace CourseReg.Modules.Identity.Infrastructure.Services;
 
@@ -74,6 +75,17 @@ internal sealed partial class AdminStudentAccountService : IAdminStudentAccountS
                 actor.CorrelationId);
         }
 
+        // Ký tự điều khiển không thể có trong MSSV và U+0000 bị PostgreSQL từ chối.
+        string? searchTerm = string.IsNullOrWhiteSpace(query) ? null : query.Trim();
+        if (searchTerm is not null
+            && (searchTerm.Length > ModuleIdentityConstants.LoginIdMaxLength || searchTerm.Any(char.IsControl)))
+        {
+            return OperationResult.Failure<PagedStudentResult>(
+                IdentityErrorCodes.InvalidInput,
+                IdentityMessageKeys.InvalidInput,
+                actor.CorrelationId);
+        }
+
         var baseQuery =
             from student in _dbContext.StudentAccounts.AsNoTracking()
             join user in _dbContext.UserAccounts.AsNoTracking()
@@ -88,9 +100,9 @@ internal sealed partial class AdminStudentAccountService : IAdminStudentAccountS
             baseQuery = baseQuery.Where(x => x.student.FacultyId == facultyId);
         }
 
-        if (!string.IsNullOrWhiteSpace(query))
+        if (searchTerm is not null)
         {
-            string pattern = $"%{EscapeLikePattern(query.Trim())}%";
+            string pattern = $"%{EscapeLikePattern(searchTerm)}%";
             baseQuery = baseQuery.Where(x => EF.Functions.ILike(x.student.StudentCode, pattern, "\\"));
         }
 
@@ -214,6 +226,12 @@ internal sealed partial class AdminStudentAccountService : IAdminStudentAccountS
                     ct => ExecuteSetStudentLockInTransactionAsync(actor, studentId, locked, action, ct),
                     cancellationToken)
                 .ConfigureAwait(false);
+        }
+        catch (TransactionOutcomeUnknownException ex)
+        {
+            // Dữ liệu và audit Succeeded có thể đã được lưu; ghi thêm audit Failed sẽ làm nhật ký mâu thuẫn.
+            LogLockOutcomeUnknown(_logger, ex, actor.UserId, studentId, action, actor.CorrelationId);
+            throw;
         }
         catch (Exception)
         {
@@ -489,5 +507,17 @@ internal sealed partial class AdminStudentAccountService : IAdminStudentAccountS
         string action,
         string targetId,
         string failureCode,
+        string correlationId);
+
+    [LoggerMessage(
+        EventId = 2204,
+        Level = LogLevel.Error,
+        Message = "Student account lock commit was not acknowledged; the change may have been applied. ActorId={ActorId} StudentId={StudentId} Action={Action} CorrelationId={CorrelationId}")]
+    private static partial void LogLockOutcomeUnknown(
+        ILogger logger,
+        Exception exception,
+        Guid actorId,
+        Guid studentId,
+        string action,
         string correlationId);
 }

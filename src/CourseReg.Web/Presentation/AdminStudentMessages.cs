@@ -9,6 +9,8 @@ public static class AdminStudentMessages
     public const string PageTitle = "Tài khoản Sinh viên";
     public const string InvalidPagination =
         "Thông tin phân trang không hợp lệ. Trang phải từ 1 trở lên và kích thước trang từ 1 đến 100.";
+    public const string InvalidQuery =
+        "MSSV cần tìm không hợp lệ. Vui lòng nhập tối đa 64 ký tự và không dùng ký tự đặc biệt ẩn.";
     public const string InvalidStudentId = "Mã định danh tài khoản Sinh viên không hợp lệ.";
     public const string InvalidLockRequest =
         "Yêu cầu cập nhật trạng thái khóa không hợp lệ. Vui lòng cung cấp giá trị isLocked.";

@@ -24,7 +24,8 @@ public sealed class IndexModel : PageModel
     [BindProperty(SupportsGet = true)]
     public string? Query { get; set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
+    // Không dùng tên "page": Razor Pages dành riêng cho route value nên query string cùng tên bị bỏ qua.
+    [BindProperty(SupportsGet = true, Name = "pageNumber")]
     public int PageNumber { get; set; } = 1;
 
     [TempData]
@@ -58,7 +59,7 @@ public sealed class IndexModel : PageModel
 
         Query = string.IsNullOrWhiteSpace(Query) ? null : Query.Trim();
 
-        if (PageNumber < 1)
+        if (!ModelState.IsValid || PageNumber < 1)
         {
             Response.StatusCode = StatusCodes.Status400BadRequest;
             PageError = AdminStudentMessages.InvalidPagination;
@@ -85,7 +86,7 @@ public sealed class IndexModel : PageModel
             PageError = errorCode switch
             {
                 CommonErrorCodes.Forbidden => AdminStudentMessages.Forbidden,
-                IdentityErrorCodes.InvalidInput => AdminStudentMessages.InvalidPagination,
+                IdentityErrorCodes.InvalidInput => AdminStudentMessages.InvalidQuery,
                 _ => AuthErrorMessages.UnexpectedError
             };
             return Page();
@@ -107,7 +108,7 @@ public sealed class IndexModel : PageModel
 
         if (normalizedPage > 1)
         {
-            queryParts.Add($"page={normalizedPage}");
+            queryParts.Add($"pageNumber={normalizedPage}");
         }
 
         return queryParts.Count == 0

@@ -58,13 +58,27 @@ public sealed class NpgsqlTransactionScope : ITransactionScope, IDbTransactionAc
         try
         {
             TResult result = await operation(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await CommitAsync(transaction);
             return result;
         }
         finally
         {
             // Luôn xóa Current trước khi thoát; nếu chưa commit thì DisposeAsync tự rollback mà không che lấp lỗi gốc.
             _current = null;
+        }
+    }
+
+    private static async Task CommitAsync(NpgsqlTransaction transaction)
+    {
+        try
+        {
+            // Nghiệp vụ đã hoàn tất nên không để request bị hủy làm gián đoạn commit.
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not PostgresException { InvariantSeverity: "ERROR" })
+        {
+            // Chỉ lỗi mức ERROR do PostgreSQL trả về mới chắc chắn đã rollback (ví dụ vi phạm ràng buộc deferred).
+            throw new TransactionOutcomeUnknownException(ex);
         }
     }
 }
