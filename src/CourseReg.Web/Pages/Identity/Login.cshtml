@@ -1,0 +1,48 @@
+@page "/dang-nhap"
+@model CourseReg.Web.Pages.Identity.LoginModel
+@{
+  ViewData["Title"] = "Đăng nhập";
+}
+
+<section class="panel auth-panel" aria-labelledby="login-heading">
+  <h1 id="login-heading">Đăng nhập CourseReg</h1>
+  <p class="auth-lead">Sử dụng tài khoản được cấp để truy cập hệ thống đăng ký học phần.</p>
+
+  @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+  {
+    <div class="alert alert-info" role="status">@Model.StatusMessage</div>
+  }
+
+  <div asp-validation-summary="ModelOnly" class="alert alert-error" role="alert"></div>
+
+  <form method="post" class="auth-form" data-disable-on-submit>
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="form-field">
+      <label asp-for="Input.LoginId">Mã sinh viên hoặc tài khoản Admin</label>
+      <input asp-for="Input.LoginId"
+             autocomplete="username"
+             required
+             maxlength="64"
+             aria-describedby="login-id-error" />
+      <span id="login-id-error" asp-validation-for="Input.LoginId" class="field-error"></span>
+    </div>
+
+    <div class="form-field">
+      <label asp-for="Input.Password">Mật khẩu</label>
+      <input asp-for="Input.Password"
+             type="password"
+             autocomplete="current-password"
+             required
+             maxlength="1024"
+             aria-describedby="password-error" />
+      <span id="password-error" asp-validation-for="Input.Password" class="field-error"></span>
+    </div>
+
+    <button type="submit" class="btn-primary" data-submitting-text="Đang xử lý…">Đăng nhập</button>
+  </form>
+</section>
+
+@section Scripts {
+  <script src="~/js/auth-refresh.js" asp-append-version="true" defer></script>
+}
