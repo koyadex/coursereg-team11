@@ -59,16 +59,4 @@ public sealed class SectionSchedule
 
         return new SectionSchedule(scheduleId, validSectionId, slot.Day, slot.Start, slot.End, normalizedRoom);
     }
-
-    public void UpdateSlot(ScheduleSlot slot, string? roomCode = null)
-    {
-        ArgumentNullException.ThrowIfNull(slot);
-
-        DayOfWeek = slot.Day;
-        StartTime = slot.Start;
-        EndTime = slot.End;
-        RoomCode = string.IsNullOrWhiteSpace(roomCode)
-            ? null
-            : DomainGuards.EnsureCode(roomCode, nameof(roomCode), RoomCodeMaxLength);
-    }
 }

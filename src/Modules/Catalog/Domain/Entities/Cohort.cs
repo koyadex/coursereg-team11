@@ -43,14 +43,6 @@ public sealed class Cohort
         return new Cohort(cohortId, normalizedCode, normalizedName, entryYear, DomainGuards.ToUtc(createdAtUtc));
     }
 
-    public void UpdateDetails(string code, string name, int entryYear)
-    {
-        Code = DomainGuards.EnsureCode(code, nameof(code), CodeMaxLength);
-        Name = DomainGuards.EnsureName(name, nameof(name), NameMaxLength);
-        ValidateEntryYear(entryYear);
-        EntryYear = entryYear;
-    }
-
     private static void ValidateEntryYear(int entryYear)
     {
         if (entryYear is < MinEntryYear or > MaxEntryYear)

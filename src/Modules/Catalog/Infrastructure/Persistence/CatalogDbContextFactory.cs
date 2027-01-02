@@ -8,14 +8,13 @@ public sealed class CatalogDbContextFactory : IDesignTimeDbContextFactory<Catalo
 {
     public CatalogDbContext CreateDbContext(string[] args)
     {
-        string connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__CourseReg")
-            ?? Environment.GetEnvironmentVariable("COURSEREG_DB_CONNECTION")
-            ?? "Host=localhost;Port=5432;Database=coursereg;Username=postgres";
+        // Sinh migration không cần kết nối; lệnh cập nhật database sẽ báo lỗi rõ ràng nếu thiếu biến này thay vì trỏ nhầm về localhost.
+        string? connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
 
         DbContextOptionsBuilder<CatalogDbContext> optionsBuilder = new();
         optionsBuilder.UseNpgsql(
             connectionString,
-            npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history_catalog"));
+            npgsql => npgsql.MigrationsHistoryTable(CatalogDbContext.MigrationsHistoryTableName));
 
         return new CatalogDbContext(optionsBuilder.Options);
     }

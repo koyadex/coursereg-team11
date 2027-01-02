@@ -81,16 +81,6 @@ public sealed class Section
             utcNow);
     }
 
-    public void UpdateDetails(string instructorName, string roomCode, int capacity, DateTimeOffset updatedAtUtc)
-    {
-        ValidateCapacity(capacity);
-
-        InstructorName = DomainGuards.EnsureName(instructorName, nameof(instructorName), InstructorNameMaxLength);
-        RoomCode = DomainGuards.EnsureCode(roomCode, nameof(roomCode), RoomCodeMaxLength);
-        Capacity = capacity;
-        UpdatedAtUtc = DomainGuards.ToUtc(updatedAtUtc);
-    }
-
     private static void ValidateCapacity(int capacity)
     {
         if (capacity <= 0)

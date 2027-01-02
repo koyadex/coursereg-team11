@@ -91,12 +91,4 @@ public sealed class TermCourseOffering
             validBatchId,
             DomainGuards.ToUtc(createdAtUtc));
     }
-
-    public void UpdateDetails(string courseName, Credits credits)
-    {
-        ArgumentNullException.ThrowIfNull(credits);
-
-        CourseName = DomainGuards.EnsureName(courseName, nameof(courseName), NameMaxLength);
-        Credits = credits;
-    }
 }

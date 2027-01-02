@@ -67,10 +67,4 @@ public sealed class FeeRate
             validBatchId,
             DomainGuards.ToUtc(createdAtUtc));
     }
-
-    public void UpdateAmount(Money amountPerCredit)
-    {
-        ArgumentNullException.ThrowIfNull(amountPerCredit);
-        AmountPerCredit = amountPerCredit;
-    }
 }

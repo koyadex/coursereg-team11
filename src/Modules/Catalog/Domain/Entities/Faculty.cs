@@ -39,14 +39,4 @@ public sealed class Faculty
 
         return new Faculty(facultyId, normalizedCode, normalizedName, isActive: true, DomainGuards.ToUtc(createdAtUtc));
     }
-
-    public void UpdateDetails(string code, string name)
-    {
-        Code = DomainGuards.EnsureCode(code, nameof(code), CodeMaxLength);
-        Name = DomainGuards.EnsureName(name, nameof(name), NameMaxLength);
-    }
-
-    public void Deactivate() => IsActive = false;
-
-    public void Activate() => IsActive = true;
 }

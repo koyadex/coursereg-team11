@@ -73,17 +73,4 @@ public sealed class CourseIdentity
             isActive: true,
             DomainGuards.ToUtc(createdAtUtc));
     }
-
-    public void UpdateDetails(string defaultName, Credits defaultCredits, Guid managingFacultyId)
-    {
-        ArgumentNullException.ThrowIfNull(defaultCredits);
-
-        DefaultName = DomainGuards.EnsureName(defaultName, nameof(defaultName), NameMaxLength);
-        DefaultCredits = defaultCredits;
-        ManagingFacultyId = DomainGuards.EnsureNonEmptyId(managingFacultyId, nameof(managingFacultyId));
-    }
-
-    public void Deactivate() => IsActive = false;
-
-    public void Activate() => IsActive = true;
 }

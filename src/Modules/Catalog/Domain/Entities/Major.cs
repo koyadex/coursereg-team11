@@ -45,15 +45,4 @@ public sealed class Major
 
         return new Major(majorId, validFacultyId, normalizedCode, normalizedName, isActive: true, DomainGuards.ToUtc(createdAtUtc));
     }
-
-    public void UpdateDetails(Guid facultyId, string code, string name)
-    {
-        FacultyId = DomainGuards.EnsureNonEmptyId(facultyId, nameof(facultyId));
-        Code = DomainGuards.EnsureCode(code, nameof(code), CodeMaxLength);
-        Name = DomainGuards.EnsureName(name, nameof(name), NameMaxLength);
-    }
-
-    public void Deactivate() => IsActive = false;
-
-    public void Activate() => IsActive = true;
 }

@@ -22,7 +22,7 @@ public static class CatalogServiceCollectionExtensions
         services.AddDbContext<CatalogDbContext>(options =>
             options.UseNpgsql(
                 connectionString,
-                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history_catalog")));
+                npgsql => npgsql.MigrationsHistoryTable(CatalogDbContext.MigrationsHistoryTableName)));
 
         services.AddSingleton<IPrerequisiteCycleValidator, PrerequisiteCycleValidator>();
         services.AddSingleton<ICourseScopeResolver, CourseScopeResolver>();

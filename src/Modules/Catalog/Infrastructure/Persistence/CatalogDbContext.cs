@@ -6,6 +6,8 @@ namespace CourseReg.Modules.Catalog.Infrastructure.Persistence;
 // DbContext riêng của module Catalog (12 bảng cốt lõi MOD-002 theo DOC-DESIGN-001).
 public sealed class CatalogDbContext : DbContext
 {
+    public const string MigrationsHistoryTableName = "__ef_migrations_history_catalog";
+
     public CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         : base(options)
     {
