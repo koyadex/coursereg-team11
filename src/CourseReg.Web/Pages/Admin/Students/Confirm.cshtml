@@ -1,0 +1,68 @@
+@page "/admin/students/{studentId:guid}/confirm"
+@model CourseReg.Web.Pages.Admin.Students.ConfirmModel
+@using CourseReg.Web.Presentation
+@{
+  var heading = Model.TargetLocked ? "Xác nhận khóa tài khoản" : "Xác nhận mở khóa tài khoản";
+  var actionLabel = Model.TargetLocked ? "Khóa tài khoản" : "Mở khóa tài khoản";
+  var confirmButtonText = Model.TargetLocked ? "Xác nhận khóa tài khoản" : "Xác nhận mở khóa tài khoản";
+  var consequenceText = Model.TargetLocked
+    ? AdminStudentMessages.LockConsequence
+    : AdminStudentMessages.UnlockConsequence;
+  ViewData["Title"] = heading;
+}
+
+<nav class="breadcrumb" aria-label="Đường dẫn">
+  <a href="@Model.SafeReturnUrl">Quay lại danh sách tài khoản Sinh viên</a>
+</nav>
+
+<section class="panel confirm-panel" aria-labelledby="confirm-heading">
+  @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage) && Model.TargetStudent is null)
+  {
+    <h1 id="confirm-heading">Không thể thực hiện thao tác</h1>
+    <div class="alert alert-error" role="alert">@Model.ErrorMessage</div>
+    <div class="confirm-actions">
+      <a href="@Model.SafeReturnUrl" class="btn-secondary">Quay lại danh sách tài khoản Sinh viên</a>
+    </div>
+  }
+  else if (Model.TargetStudent is not null)
+  {
+    var statusClass = Model.TargetStudent.IsLocked ? "status-badge status-locked" : "status-badge status-active";
+    <h1 id="confirm-heading">@heading</h1>
+    <p class="page-lead">Vui lòng kiểm tra kỹ thông tin tài khoản và hệ quả trước khi xác nhận.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+      <div class="alert alert-error" role="alert">@Model.ErrorMessage</div>
+    }
+
+    <dl class="confirm-summary">
+      <div class="confirm-summary-row">
+        <dt>MSSV</dt>
+        <dd class="cell-code">@Model.TargetStudent.StudentCode</dd>
+      </div>
+      <div class="confirm-summary-row">
+        <dt>Họ tên</dt>
+        <dd class="cell-name">@Model.TargetStudent.FullName</dd>
+      </div>
+      <div class="confirm-summary-row">
+        <dt>Trạng thái hiện tại</dt>
+        <dd><span class="@statusClass">@AdminStudentMessages.StatusLabel(Model.TargetStudent.IsLocked)</span></dd>
+      </div>
+      <div class="confirm-summary-row">
+        <dt>Thao tác sẽ thực hiện</dt>
+        <dd><strong>@actionLabel</strong></dd>
+      </div>
+    </dl>
+
+    <div class="confirm-consequence @(Model.TargetLocked ? "alert-warning" : "alert-info")" role="note">
+      @consequenceText
+    </div>
+
+    <form method="post" asp-antiforgery="true" class="confirm-actions">
+      <input type="hidden" name="action" value="@(Model.TargetLocked ? "lock" : "unlock")" />
+      <input type="hidden" name="returnUrl" value="@Model.SafeReturnUrl" />
+      <button type="submit" class="@(Model.TargetLocked ? "btn-danger btn-auto" : "btn-primary btn-auto")">@confirmButtonText</button>
+      <a href="@Model.SafeReturnUrl" class="btn-secondary">Hủy bỏ</a>
+    </form>
+  }
+</section>
