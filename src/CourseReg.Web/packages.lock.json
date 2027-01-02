@@ -32,7 +32,10 @@
       "coursereg.modules.catalog": {
         "type": "Project",
         "dependencies": {
-          "CourseReg.Contracts": "[1.0.0, )"
+          "CourseReg.Contracts": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.16, )",
+          "Microsoft.EntityFrameworkCore.Relational": "[10.0.16, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )"
         }
       },
       "coursereg.modules.creditpolicy": {
@@ -62,7 +65,10 @@
       "coursereg.modules.periods": {
         "type": "Project",
         "dependencies": {
-          "CourseReg.Contracts": "[1.0.0, )"
+          "CourseReg.Contracts": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.16, )",
+          "Microsoft.EntityFrameworkCore.Relational": "[10.0.16, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )"
         }
       },
       "coursereg.modules.registration": {
